@@ -1,0 +1,7 @@
+{
+  "name": "fha2-local",
+  "owner": { "name": "smallstep-zzz" },
+  "plugins": [
+    { "name": "fha2", "source": "./", "description": "허깅페이스·ONNX 모델을 Furiosa RNGD로 포팅하는 스킬과 게시 안전 훅" }
+  ]
+}

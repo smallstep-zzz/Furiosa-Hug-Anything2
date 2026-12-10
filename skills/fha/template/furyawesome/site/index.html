@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+  :root { --bg:#fafafa; --fg:#1a1a1a; --mut:#666; --line:#ddd; --card:#fff; --acc:#2457d6; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141414; --fg:#eee; --mut:#999; --line:#333; --card:#1d1d1d; --acc:#7aa2ff; } }
+  body { margin:0; font:15px/1.5 system-ui,sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width:960px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { margin:0 0 4px; } .sub { color:var(--mut); margin:0 0 16px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; margin:16px 0; }
+  input { flex:1 1 220px; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--fg); }
+  button, .chip { padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--fg); cursor:pointer; font:inherit; }
+  .chip.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .card { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:14px 16px; margin:12px 0; }
+  .card h2 { margin:0 0 4px; font-size:18px; } .meta { color:var(--mut); font-size:13px; }
+  a { color:var(--acc); } pre { background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:10px; overflow:auto; font-size:13px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; } code { font-size:12px; word-break:break-all; }
+  .empty { color:var(--mut); padding:32px 0; text-align:center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>{{TITLE}}</h1>
+  <p class="sub">Furiosa RNGD에서 쓸 수 있는 fxbX 모델. 파일은 Hugging Face에서 받습니다.</p>
+  <div class="bar"><input id="q" type="search" placeholder="모델 검색"><span id="cats"></span></div>
+  <div id="list"></div>
+  <p class="meta"><a id="req" rel="noopener">원하는 모델이 없나요? 포팅 요청하기</a></p>
+</main>
+<script>
+// 카탈로그는 다른 사람의 PR로 바뀔 수 있으므로 모든 값을 textContent로만 넣는다(HTML 주입 금지).
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const safeUrl = (u) => (/^https:\/\//.test(u) ? u : '#');
+let models = [], cat = '', query = '';
+$('req').href = 'https://github.com/{{OWNER}}/{{REPO}}/issues/new?title=' + encodeURIComponent('모델 포팅 요청: ');
+
+function copyBtn(text) {
+  const b = el('button', { textContent: '복사' });
+  b.onclick = async () => { await navigator.clipboard.writeText(text); b.textContent = '복사됨'; setTimeout(() => (b.textContent = '복사'), 1200); };
+  return b;
+}
+function block(title, text) { return el('div', {}, el('b', { textContent: title }), el('pre', { textContent: text }), copyBtn(text)); }
+
+function card(m) {
+  const u = m.usage || {};
+  const details = el('details', {}, el('summary', { textContent: '다운로드·사용법' }),
+    block('1. 받기와 확인', u.download || ''), block('2. 환경', u.setup || ''), block('3. 실행', u.run || ''), block('서빙', u.serve || ''));
+  return el('div', { className: 'card' },
+    el('h2', { textContent: m.name }),
+    el('div', { className: 'meta', textContent: `${m.category_label} · ${m.version} · ${m.precision}/${m.sdk_version} · 게시 ${m.published_on} · 라이선스 ${m.package_license}` }),
+    el('p', { textContent: m.short_description || m.readme }),
+    el('div', { className: 'row' },
+      el('a', { href: safeUrl(m.artifact_url), textContent: '모델 파일 받기', rel: 'noopener' }),
+      el('a', { href: 'https://huggingface.co/' + encodeURI(m.source_repo), textContent: '원본: ' + m.source_repo, rel: 'noopener' }),
+      el('code', { textContent: 'sha256 ' + m.sha256 })),
+    details);
+}
+
+function draw() {
+  const list = $('list'); list.replaceChildren();
+  const shown = models.filter((m) => (!cat || m.category === cat) && (m.name + m.short_description + m.source_repo).toLowerCase().includes(query));
+  if (!shown.length) list.append(el('div', { className: 'empty', textContent: models.length ? '검색 결과가 없습니다' : '아직 등록된 모델이 없습니다' }));
+  shown.forEach((m) => list.append(card(m)));
+  const cats = [...new Map(models.map((m) => [m.category, m.category_label]))];
+  $('cats').replaceChildren(...[['', '전체'], ...cats].map(([k, label]) =>
+    Object.assign(el('button', { className: 'chip' + (k === cat ? ' on' : ''), textContent: label }), { onclick: () => { cat = k; draw(); } })));
+}
+
+$('q').oninput = (e) => { query = e.target.value.toLowerCase(); draw(); };
+fetch('catalog.json', { cache: 'no-cache' }).then((r) => r.json()).then((d) => { models = d.models || []; draw(); })
+  .catch(() => { $('list').append(el('div', { className: 'empty', textContent: '카탈로그를 불러오지 못했습니다' })); });
+</script>
+</body>
+</html>

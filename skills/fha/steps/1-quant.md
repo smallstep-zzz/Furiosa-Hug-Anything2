@@ -1,0 +1,16 @@
+# 1 양자화 — FuryFast로 어떻게 포팅할지 결정
+
+원본이 커서 줄이고 싶을 수 있다. 사용자에게 한 번 묻는다(AskUserQuestion):
+**바로 시작**(양자화·구조 변경 없음, 그대로 FuryNo5로) / **최적화 옵션**(FuryFast에서 고르기).
+
+- 바로 시작 → `choice.json` 에 `{"quant":"none"}` 을 작업 폴더에 남기고 단계 2.
+- 최적화 옵션:
+  1. 서버에 FuryFast가 없으면: `pip install "furyfast-core[mcp] @ git+https://github.com/smallstep-zzz/furyfast.git"` (SDK·torch는 건드리지 않는다).
+  2. `python3 $FHA run --plain --detach furyfast -- "furyfast serve --port 0"` (계속 떠 있는 서버이므로 분리 실행)으로 띄우고
+     run.log 첫 줄의 `{"url": ...}` 를 읽는다. 원격이면 사용자가 `ssh -L <포트>:127.0.0.1:<포트> <host>` 로 연결해 브라우저로 연다.
+  3. 이 모델의 양자화 표를 적재하고 가용 메모리를 메모리 상한으로 맞춘다:
+     `curl -sf -H 'X-FuryFast: 1' -d '{"avail_gib": <상한>}' <url>/api/quant/settings`
+  4. 사용자가 화면에서 고르고 "선택 완료"를 알려 줄 때까지 포팅하지 않는다.
+  5. 선택은 `GET <url>/api/quant`, `/api/ports` 로 읽어 `choice.json` 에 저장하고 그대로 단계 2에 반영한다. 비어 있으면 사용자에게 알리고 멈춘다.
+- FuryFast의 하드웨어 수치·오차 모델은 임시 값이다(실측 아님). 선택 근거로 쓸 때 사용자에게 그 한계를 말한다.
+- 끝나면 `fha.py stage "선택 완료" --step 양자화`.

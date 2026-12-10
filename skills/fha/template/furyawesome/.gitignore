@@ -1,0 +1,9 @@
+*.fxbx
+*.fxbex
+*.fxb
+*.edf
+*.safetensors
+*.bin
+*.pt
+*.onnx
+__pycache__/

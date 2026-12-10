@@ -1,0 +1,240 @@
+"""FHA2 오프라인 테스트: python3 -m unittest discover -s tests -v   (NPU·네트워크·ssh 불필요, host=local로 흉내)"""
+import contextlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS = ROOT / 'skills' / 'fha' / 'scripts'
+TMP = tempfile.mkdtemp(prefix='fha2test-')
+os.environ['FHA2_HOME'] = f'{TMP}/home'
+os.environ['FHA_BAND_FILE'] = f'{TMP}/band.json'
+sys.path.insert(0, str(SCRIPTS))
+import fha  # noqa: E402
+import hook  # noqa: E402
+
+
+def run(*argv):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        fha.main(list(argv))
+    return out.getvalue()
+
+
+def fails(*argv):
+    with contextlib.redirect_stdout(io.StringIO()):
+        with unittest.TestCase().assertRaises(SystemExit) as cm:
+            fha.main(list(argv))
+    return str(cm.exception)
+
+
+class Pure(unittest.TestCase):
+    def test_parse_source(self):
+        self.assertEqual(fha.parse_source('Qwen/Qwen3-8B')['kind'], 'hf')
+        self.assertEqual(fha.parse_source('https://huggingface.co/a/b/tree/main')['repo'], 'a/b')
+        self.assertEqual(fha.parse_source('https://github.com/o/r.git')['name'], 'r')
+        self.assertEqual(fha.parse_source('/x/y/m.onnx')['name'], 'm')
+        self.assertEqual(fha.parse_source('https://huggingface.co/o/n/resolve/main/m.onnx')['repo'], 'o/n')
+        for bad in ('a b', 'x;rm -rf /', '$(id)', 'justaword'):
+            with self.assertRaises(SystemExit):
+                fha.parse_source(bad)
+
+    def test_only_whole_compiled_is_publishable(self):
+        self.assertIsNone(fha.fragmented_reason({'edfs': 1, 'steps': 0}))
+        self.assertIsNone(fha.fragmented_reason({'edfs': 10, 'steps': 0}))
+        for bad in ({'edfs': 119, 'steps': 130}, {'edfs': 5, 'steps': 5}, {'edfs': 40, 'steps': 0}, {'edfs': 0, 'steps': 0}):
+            self.assertIsNotNone(fha.fragmented_reason(bad), bad)
+        with self.assertRaises(fha.Fail):
+            fha.require_checked({}, 'a' * 64)
+        fha.require_checked({'checked': ['a' * 64]}, 'a' * 64)
+
+    def test_lint_source(self):
+        src = ("import torch\nfrom torch import nn\n"
+               "class M(nn.Module):\n"
+               "    def __init__(self):\n        super().__init__()\n"
+               "        self.a = nn.MultiheadAttention(8, 2)\n        self.h = nn.Linear(8, 50257)\n"
+               "    def forward(self, x):\n"
+               "        m = torch.triu(torch.full((4, 4), float('-inf')), 1)\n"
+               "        y = x.transpose(1, 2).view(2, 4)\n        y.masked_fill_(m > 0, 0)\n        return y\n")
+        codes = {c for _, c, _ in fha.lint_source(src)}
+        self.assertEqual(codes, {'mha', 'big-head', 'const-in-forward', 'view', 'inplace'})
+        self.assertEqual(fha.lint_source('class A:\n    def forward(self, x):\n        return x + 1\n'), [])
+
+    def test_account_problems(self):
+        s = {'config': {'awesome': {'repo': 'me/FA'}, 'hfNamespace': 'me'}}
+        old = fha.gh_names, fha.hf_names
+        try:
+            fha.gh_names, fha.hf_names = lambda: {'me', 'org'}, lambda: {'me'}
+            self.assertEqual(fha.account_problems(s), [])
+            fha.gh_names, fha.hf_names = lambda: {'other'}, lambda: {'other'}
+            self.assertEqual(len(fha.account_problems(s)), 2)
+            fha.gh_names = lambda: set()
+            self.assertIn('gh 로그인이 없습니다', fha.account_problems(s)[0])
+        finally:
+            fha.gh_names, fha.hf_names = old
+
+    def test_setup_checks(self):
+        self.assertEqual(fha.check_setup(host='local', tmp='/a/b/')['tmpDir'], '/a/b')
+        for kw in ({'host': 'a b'}, {'tmp': 'rel/path'}, {'tmp': '/a/../b'}, {'mem': 0}, {'npu': 'gpu1'}, {'tmp': '/a b'}):
+            with self.assertRaises(SystemExit):
+                fha.check_setup(**kw)
+
+    def test_parse_npus(self):
+        t = '| RNGD | npu1 |  0.00/47.50 GiB   (0.00%) | - |\n| header |\n| RNGD | npu3 | 1/47 GiB | - |'
+        self.assertEqual([n['id'] for n in fha.parse_npus(t)], ['npu1', 'npu3'])
+
+    def test_build_run(self):
+        c = {**fha.DEFAULT, 'host': 'h', 'tmpDir': '/c', 'workDir': '/w', 'friends': True, 'furyUser': 'kim'}
+        j = {'name': 'M'}
+        heavy = fha.build_run(c, j, 'heavy', 'python build.py "a b"', '', None)
+        self.assertIn('$F run -- bash -c', heavy)
+        self.assertIn('FURY_USER=kim', heavy)
+        self.assertIn('--light -- bash', fha.build_run(c, j, 'light', 'x', '', None))
+        self.assertIn('-x --why', fha.build_run(c, j, 'npu', 'x', 'bench', None))
+        det = fha.build_run(c, j, 'heavy', 'x', '', 'compile')
+        self.assertIn('run.exit', det)
+        self.assertIn('setsid', det)
+        off = fha.build_run({**c, 'friends': False}, j, 'heavy', 'x', '', None)
+        self.assertIn('flock /tmp/fha2-heavy.lock', off)
+        self.assertNotIn('fury', off.replace('FURY_USER', ''))
+
+
+class Hooks(unittest.TestCase):
+    job = {'job': {'name': 'M', 'approvals': []}, 'config': {'friends': True}}
+
+    def test_idle_does_nothing(self):
+        self.assertIsNone(hook.decide('git push origin main', {}))
+        self.assertIsNotNone(hook.decide('hf auth login --token hf_' + 'a' * 30, {}))  # 비밀값은 항상 차단
+
+    def test_publish_needs_approval(self):
+        self.assertIn('HF', hook.decide('hf upload ns/x notes.txt', self.job))
+        ok = {**self.job, 'job': {'name': 'M', 'approvals': ['hf']}}
+        self.assertIsNotNone(hook.decide('hf upload ns/x file.fxbx', ok))
+        self.assertIsNotNone(hook.decide('hf upload ns/x file.fxbx', {}))
+        self.assertIsNone(hook.decide('hf upload ns/x notes.txt', ok))
+        self.assertIsNone(hook.decide('python3 fha.py hf-upload --file f', self.job))
+        self.assertIsNotNone(hook.decide('git push origin main', self.job))
+        self.assertIsNone(hook.decide('git push origin main', {**self.job, 'job': {'name': 'M', 'approvals': ['lab']}}))
+
+    def test_heavy_and_exclusive(self):
+        self.assertIsNotNone(hook.decide('ssh h "python -c \'import x; x.build_whole()\'"', self.job))
+        self.assertIsNone(hook.decide('ssh h "fury run -- python build_whole.py"', self.job))
+        self.assertIsNone(hook.decide('grep build_whole notes.md', self.job))
+        self.assertIsNone(hook.decide('python3 fha.py run -- python build_whole.py', self.job))
+        self.assertIsNotNone(hook.decide('fury run -x --why bench -- python a.py', self.job))
+        self.assertIsNone(hook.decide('fury run -x --why bench -- python a.py', {**self.job, 'job': {'name': 'M', 'approvals': ['exclusive']}}))
+
+    def test_cli_json(self):
+        p = subprocess.run([sys.executable, str(SCRIPTS / 'hook.py'), 'bash'], input=json.dumps({'tool_input': {'command': 'hf upload a b'}}),
+                           capture_output=True, text=True, env={**os.environ, 'FHA2_HOME': TMP + '/hook'})
+        self.assertEqual(p.stdout, '')  # 상태 없으면 통과
+        Path(TMP, 'hook').mkdir(exist_ok=True)
+        Path(TMP, 'hook', 'state.json').write_text(json.dumps(self.job))
+        p = subprocess.run([sys.executable, str(SCRIPTS / 'hook.py'), 'bash'], input=json.dumps({'tool_input': {'command': 'hf upload a b'}}),
+                           capture_output=True, text=True, env={**os.environ, 'FHA2_HOME': TMP + '/hook'})
+        self.assertEqual(json.loads(p.stdout)['hookSpecificOutput']['permissionDecision'], 'deny')
+        p = subprocess.run([sys.executable, str(SCRIPTS / 'hook.py'), 'session'], input='{}', capture_output=True, text=True,
+                           env={**os.environ, 'FHA2_HOME': TMP + '/hook'})
+        self.assertIn('FHA2', p.stdout)
+
+
+class Flow(unittest.TestCase):
+    """host=local 로 전체 흐름(설정→작업→실행→승인→FuryAwesome→FuryLab→정리)을 흉내낸다."""
+    @classmethod
+    def setUpClass(cls):
+        cls.base = Path(TMP) / 'srv'
+        run('setup', '--host', 'local', '--tmp', f'{cls.base}/cache', '--work', f'{cls.base}/work', '--friends', 'off', '--hf-ns', 'me')
+
+    def test_flow(self):
+        run('model', '/x/tiny.onnx', '--notes', 'test')
+        self.assertIn('tiny', run('status'))
+        self.assertIn('한 번에 하나', fails('model', '/x/other.onnx'))
+        # 실행: plain / heavy(flock) / detach
+        out = run('run', '--plain', '--', 'echo hi && pwd')
+        self.assertIn('hi', out)
+        self.assertIn('tiny', out)
+        run('run', '--detach', 't1', '--', 'pwd > cwd.txt; echo done')
+        for _ in range(50):
+            if '종료코드=0' in run('status'):
+                break
+            time.sleep(0.1)
+        self.assertIn('t1 종료코드=0', run('status'))
+        self.assertTrue((self.base / 'work' / 'tiny' / 'cwd.txt').read_text().strip().endswith('work/tiny'))  # 작업 폴더에서 실행
+        self.assertIn('exclusive', fails('run', '--npu', '--why', 'x', '--', 'true'))
+        # 승인 없이 업로드·FuryAwesome 생성 불가
+        self.assertIn('hf', fails('hf-upload', '--file', '/x.fxbx', '--version', 'v1'))
+        self.assertIn('awesome', fails('awesome', 'push'))
+        # 지울 수 없는 경로
+        run('approve', 'cleanup')
+        self.assertIn('이번 작업', fails('clean', 'rm', '/etc/passwd'))
+        self.assertIn('이번 작업', fails('clean', 'rm', f'{self.base}/work/tiny/../x'))
+        # 업로드 결과가 있다고 보고 항목 생성 → 내 FuryAwesome 등록
+        s = fha.load()
+        sha = 'a' * 64
+        s['job']['upload'] = {'dest': 'releases/v1/tiny.fxbx', 'sha256': sha,
+                              'url': f'https://huggingface.co/me/tiny-rngd-fxbx/resolve/{"b" * 40}/releases/v1/tiny.fxbx'}
+        s['job']['repo'] = 'org/tiny'
+        s['job']['card'] = {'revision': 'c' * 40, 'license': 'apache-2.0'}
+        fha.save(s)
+        self.assertIn('게시 거부', fails('entry'))  # 통 컴파일 검사를 거치지 않은 업로드는 항목을 못 만든다
+        s['checked'] = [sha]
+        fha.save(s)
+        entry = Path(run('entry', '--set', 'category=vision', '--set', 'sdk_version=2026.4.0', '--set', 'runtime_version=0.10',
+                         '--set', 'short_description=tiny model').strip())
+        d = Path(TMP) / 'FA'
+        run('awesome', 'init', '--repo', 'me/FuryAwesome', '--dir', str(d), '--title', 'My Awesome')
+        self.assertIn('me.github.io/X', run('awesome', 'init', '--repo', 'me/X', '--dir', str(Path(TMP) / 'FA2')))
+        self.assertIn('등록', run('awesome', 'add', '--entry', str(entry), '--dir', str(d)))
+        readme = (d / 'README.md').read_text()
+        self.assertIn('tiny', readme)
+        self.assertIn('sha256sum -c', readme)
+        cat = json.loads((d / 'site' / 'catalog.json').read_text())
+        self.assertEqual(cat['source'], 'me/FuryAwesome')
+        self.assertEqual(cat['models'][0]['category_label'], '컴퓨터 비전')
+        self.assertEqual(subprocess.run([sys.executable, str(d / 'scripts' / 'catalog.py'), 'check'], capture_output=True).returncode, 0)
+        # 같은 버전에 다른 해시 → 거부
+        s = fha.load(); s['checked'] = [sha, 'd' * 64]; fha.save(s)
+        bad = json.loads(entry.read_text())
+        bad['release']['author_sha256'] = 'd' * 64
+        (Path(TMP) / 'bad.json').write_text(json.dumps(bad))
+        r = subprocess.run([sys.executable, str(d / 'scripts' / 'catalog.py'), 'add', str(Path(TMP) / 'bad.json')], capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        # FuryLab: 큰 파일·가중치 제외
+        work = self.base / 'work' / 'tiny'
+        (work / 'port.py').write_text('print(1)')
+        (work / 'model.fxbx').write_bytes(b'x' * 10)
+        (work / 'w.safetensors').write_bytes(b'x')
+        (work / 'big.log').write_bytes(b'x' * (3 * 1024 * 1024))
+        run('lab', 'set', '--repo', 'me/FuryLab', '--dir', str(Path(TMP) / 'lab'))
+        if shutil.which('rsync'):
+            self.assertIn('FuryLab README', run('lab', 'export'))
+            names = {p.name for p in (Path(TMP) / 'lab' / 'tiny').rglob('*') if p.is_file()}
+            self.assertIn('port.py', names)
+            self.assertNotIn('model.fxbx', names)
+            self.assertNotIn('w.safetensors', names)
+            self.assertNotIn('big.log', names)
+        # 정리: 이 작업 폴더 밑만 삭제
+        run('clean', 'rm', f'{work}/port.py')
+        self.assertFalse((work / 'port.py').exists())
+        run('end')
+        self.assertIn('없음', run('status'))
+
+
+class Template(unittest.TestCase):
+    def test_validate(self):
+        sys.path.insert(0, str(ROOT / 'skills' / 'fha' / 'template' / 'furyawesome' / 'scripts'))
+        import catalog
+        self.assertIn('schema_version=1', catalog.validate({})[0])
+        self.assertEqual(catalog.category_key('LLM'), 'decision')
+        self.assertEqual(catalog.category_key('whatever'), 'other')
+
+
+if __name__ == '__main__':
+    unittest.main()
