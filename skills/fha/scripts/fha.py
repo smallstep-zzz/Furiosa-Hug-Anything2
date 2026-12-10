@@ -42,12 +42,34 @@ class Fail(SystemExit):
 
 
 # ---------- 상태 ----------
+# 밴드(fha-band)가 기준이다: 서버·FuryFriends 설정은 밴드 저장소에서 읽고, 여기서 바꾸면 밴드 저장소에도 쓴다
+BAND_STORE_DIR = Path(os.environ.get('FHA_BAND_STORE_DIR') or Path.home() / '.claude' / 'plugins' / 'store')
+BAND_KEYS = {'host': 'host', 'memGiB': 'memGiB', 'tmpDir': 'tmpDir', 'workDir': 'workDir', 'furyfriends': 'friends', 'npuDevice': 'npu'}
+
+
+def band_store_file():
+    """밴드 설정 파일. 현재 플러그인(fha-local)을 우선하고, 없으면 최신 fha-band 파일."""
+    for pat in ('fha-band_fha-local-*.json', 'fha-band_*.json'):
+        files = sorted(BAND_STORE_DIR.glob(pat), key=lambda p: p.stat().st_mtime, reverse=True)
+        if files:
+            return files[0]
+    return None
+
+
 def load():
     try:
         s = json.loads(STATE.read_text())
     except (OSError, ValueError):
         s = {}
     s['config'] = {**DEFAULT, **s.get('config', {})}
+    f = band_store_file()
+    try:
+        srv = json.loads(f.read_text()).get('server', {}) if f else {}
+    except (OSError, ValueError, AttributeError):
+        srv = {}
+    for bk, fk in BAND_KEYS.items():
+        if bk in srv:
+            s['config'][fk] = srv[bk]
     return s
 
 
@@ -56,6 +78,14 @@ def save(s):
     tmp = STATE.with_suffix('.tmp')
     tmp.write_text(json.dumps(s, ensure_ascii=False, indent=1))
     os.replace(tmp, STATE)
+    f = band_store_file()
+    if f:  # 밴드가 다시 읽을 때 같은 값이 보이도록. 밴드가 떠 있으면 다음 저장 때 밴드 쪽 값이 덮을 수 있다
+        try:
+            d = json.loads(f.read_text())
+            d.setdefault('server', {}).update({bk: s['config'][fk] for bk, fk in BAND_KEYS.items()})
+            f.write_text(json.dumps(d, ensure_ascii=False, indent=2))
+        except (OSError, ValueError):
+            pass
     mirror(s)
 
 

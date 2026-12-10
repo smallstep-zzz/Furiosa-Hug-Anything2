@@ -17,6 +17,7 @@ SCRIPTS = ROOT / 'skills' / 'fha' / 'scripts'
 TMP = tempfile.mkdtemp(prefix='fha2test-')
 os.environ['FHA2_HOME'] = f'{TMP}/home'
 os.environ['FHA_BAND_FILE'] = f'{TMP}/band.json'
+os.environ['FHA_BAND_STORE_DIR'] = f'{TMP}/store'
 sys.path.insert(0, str(SCRIPTS))
 import fha  # noqa: E402
 import hook  # noqa: E402
@@ -107,6 +108,17 @@ class Pure(unittest.TestCase):
         for kw in ({'host': 'a b'}, {'tmp': 'rel/path'}, {'tmp': '/a/../b'}, {'mem': 0}, {'npu': 'gpu1'}, {'tmp': '/a b'}):
             with self.assertRaises(SystemExit):
                 fha.check_setup(**kw)
+
+    def test_band_is_source_of_truth(self):
+        store = Path(TMP) / 'store'
+        store.mkdir(exist_ok=True)
+        f = store / 'fha-band_fha-local-x.json'
+        f.write_text(json.dumps({'server': {'host': 'b1', 'memGiB': 100, 'tmpDir': '/t', 'workDir': '/w', 'furyfriends': False, 'npuDevice': 'npu3'}}))
+        s = fha.load()
+        self.assertEqual((s['config']['host'], s['config']['memGiB'], s['config']['friends'], s['config']['npu']), ('b1', 100, False, 'npu3'))
+        fha.save(s)  # 밴드 파일에도 같은 값으로 남는다
+        self.assertEqual(json.loads(f.read_text())['server']['furyfriends'], False)
+        f.unlink()
 
     def test_parse_npus(self):
         t = '| RNGD | npu1 |  0.00/47.50 GiB   (0.00%) | - |\n| header |\n| RNGD | npu3 | 1/47 GiB | - |'
