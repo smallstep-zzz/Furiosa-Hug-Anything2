@@ -13,7 +13,7 @@ description: 허깅페이스·GitHub·ONNX 모델을 Furiosa RNGD NPU용 .fxbx�
 |---|---|---|---|
 | 환경 | [env](steps/env.md) | 서버 접속 방식·NPU·메모리 상한·캐시/작업 폴더·FuryFriends 사용 여부 | `fha.py env` 통과 (`fha.py accounts`로 계정 일치) |
 | 0 모델 선정 | [0-model](steps/0-model.md) | 주소 받기·정보 확인·포팅 조건·내려받기 | `fha.py model` + download |
-| 1 양자화 | [1-quant](steps/1-quant.md) | FuryFast로 줄일지/그대로일지 결정 | 선택 기록 |
+| 1 양자화 | [1-quant](steps/1-quant.md) | FuryFast 거치기(기본 경로). 건너뛰기는 사용자가 직접 고를 때만 | 선택 기록 (`choice.json`) |
 | 2 컴파일 | [2-compile](steps/2-compile.md) | FuryNo5 전체 그래프 컴파일, 실패 영역만 2분할 | `OUT/build/result.json` |
 | 3 검증 | [3-verify](steps/3-verify.md) | NPU trace·수치·폴백 차단·반복 호출 | 게이트 전부 통과 |
 | 4 패키징 | [4-package](steps/4-package.md) | `.fxbx` 생성, 새 프로세스 적재, **게시 여부 질문** | 게시 결정 |
@@ -37,6 +37,8 @@ description: 허깅페이스·GitHub·ONNX 모델을 Furiosa RNGD NPU용 .fxbx�
 8. 포팅은 한 번에 하나. 긴 작업은 `--detach` 직후 `python3 $FHA wait <이름>`을 Bash `run_in_background`로 건다. 끝나거나 실패하면 알림이 오니 직접 반복 조회하지 않고, 알림을 받으면 결과 파일을 확인해 사용자에게 알린다.
 9. 모델 가중치·컴파일 결과·`.fxbx`를 GitHub(FuryLab·FuryAwesome)에 올리지 않는다. 패키지는 HF에만.
 10. 모르는 것은 "미확인"으로 남긴다. 추측으로 문서·카탈로그를 채우지 않는다.
+11. 포팅 전에 FuryFast(단계 1)를 거친다. 권하고 넘어가지 않는다. 건너뛰는 것은 사용자가 "바로 시작"을 직접 고른 경우뿐이다. `choice.json`이 없으면 단계 2(컴파일)를 시작하지 않는다.
+12. FuryFast·FuryNo5·fxbx가 서버에 없으면 사용자에게 묻지 않고 바로 설치한다(각 단계 파일의 절차). 설치 실패만 원인과 함께 알린다.
 
 ## 실패했을 때
 

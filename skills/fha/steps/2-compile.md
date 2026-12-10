@@ -3,8 +3,11 @@
 한 가지 경로: **전체 그래프를 먼저 컴파일**하고, 거절되면 **실패한 영역만** 의미 경계(모듈 경계)에서 둘로 나눈다. 성공한 자식은 보존하고 실패한 것만 반복(1→2→3…).
 연산 하나씩 컴파일하지 않는다. 경계가 없으면 `semantic_boundary_repair_required` 로 멈추고, 그 규칙/레이아웃을 FuryNo5에서 고친다.
 
+0. 시작 전: 작업 폴더에 `choice.json`(단계 1의 선택 기록)이 있는지 본다. 없으면 단계 1로 돌아간다.
 1. 서버의 FuryNo5 위치: `python3 $FHA run --plain -- "python -c 'import tplmachine;print(tplmachine.__file__)'"`.
-   없으면 사용자에게 FuryNo5 체크아웃 위치를 묻는다(https://github.com/smallstep-zzz/FuryNo5). SDK·드라이버 업그레이드나 재부팅 금지.
+   없으면 사용자에게 묻지 말고 바로 내려받는다(작업 폴더 = `setup`의 work 값):
+   `python3 $FHA run --plain -- "git clone --depth 1 https://github.com/smallstep-zzz/FuryNo5 <작업 폴더>/FuryNo5"`
+   서버가 GitHub에 못 닿으면 이 PC에서 clone해 scp한다. 받은 뒤 위 import 명령으로 다시 확인한다. SDK·드라이버 업그레이드나 재부팅 금지.
 2. 모델을 로드해 대표 입력 2세트(`a`, `b`)를 만들고(단계 0에서 정한 입력 조건, 1에서 정한 양자화 반영) 호출:
    `tplmachine.coarse_export.build_whole(model, {"a": inputs_a, "b": inputs_b}, OUT)` — 스크립트는 작업 폴더에 둔다.
 3. 무거운 작업이므로 `python3 $FHA run --detach compile -- python build.py` (FuryFriends면 줄서기, 아니면 직렬화). 바로 이어서 `python3 $FHA wait compile`을 백그라운드로 건다(SKILL 규칙 8). `build.py`는 아래 \"실행할 때\"의 파이썬으로 실행한다.

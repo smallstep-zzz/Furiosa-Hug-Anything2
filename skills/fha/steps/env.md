@@ -7,6 +7,7 @@
    (예: "VPN 켜고 10.0.0.5에 root로"). 들은 대로 ssh 해 보고 안 되면 원인을 함께 푼다.
    `~/.ssh/config` 별칭이 필요하면 만들기 전에 사용자에게 먼저 묻는다. 되면 `setup --host <별칭>` → `python3 $FHA env`.
    env 결과: NPU 목록, fury/furyfast/hf/git 유무, 메모리, 디스크.
+   env에서 `없음`으로 나온 FuryFast·fury는 사용자에게 묻지 말고 바로 설치한다(단계 1·[friends](friends.md)). env가 보고하지 않는 FuryNo5·fxbx는 단계 2·4에서 확인해 같은 방식으로 설치한다.
 2. **무거운 작업 메모리 상한(GiB)** — 컴파일·양자화 공통. env의 메모리를 보고 제안값과 함께 묻는다. 모르면 80. `setup --mem N`
 3. **캐시 폴더**(모델·대용량 파일): AskUserQuestion "캐시파일을 어디에 저장할까요?" 선택지는 env의 디스크 여유가 넉넉한 곳
    (예: `/root/.cache/FHA`)과 직접 입력. `setup --tmp /abs`
