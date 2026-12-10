@@ -7,7 +7,12 @@
 - 최적화 옵션:
   1. 서버에 FuryFast가 없으면: `pip install "furyfast-core[mcp] @ git+https://github.com/smallstep-zzz/furyfast.git"` (SDK·torch는 건드리지 않는다).
   2. `python3 $FHA run --plain --detach furyfast -- "furyfast serve --port 0"` (계속 떠 있는 서버이므로 분리 실행)으로 띄우고
-     run.log 첫 줄의 `{"url": ...}` 를 읽는다. 원격이면 사용자가 `ssh -L <포트>:127.0.0.1:<포트> <host>` 로 연결해 브라우저로 연다.
+     run.log 첫 줄의 `{"url": ...}` 를 읽는다. **화면은 사용자에게 명령을 시키지 말고 직접 띄운다:**
+     - 원격이면 터널을 Bash `run_in_background`로 연다: `ssh -N -o ExitOnForwardFailure=yes -L <포트>:127.0.0.1:<포트> <host>`
+       (이 PC에서 포트가 이미 쓰이면 앞쪽 <포트>만 다른 번호로).
+     - 데스크톱 앱이면 `mcp__Claude_Browser__preview_start`에 `{"url": "http://127.0.0.1:<포트>"}` 를 넘겨 오른쪽 브라우저에 연다.
+       그 도구가 없으면 `open <url>`(macOS)·`xdg-open <url>`(Linux). 밴드 stage 도구가 있으면 같은 url도 넘긴다.
+     - 터널이나 브라우저를 열지 못했을 때만 위 ssh 명령과 주소를 안내한다.
   3. 이 모델의 양자화 표를 적재하고 가용 메모리를 메모리 상한으로 맞춘다:
      `curl -sf -H 'X-FuryFast: 1' -d '{"avail_gib": <상한>}' <url>/api/quant/settings`
   4. 사용자가 화면에서 고르고 "선택 완료"를 알려 줄 때까지 포팅하지 않는다.

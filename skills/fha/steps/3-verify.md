@@ -15,7 +15,7 @@
 - NPU 실행·측정은 지정 장치를 독점한다: 사용자에게 한 번 묻는다 "내 NPU(`<npuN>`)를 독점해서 측정해도 될까요?" → 예면 `fha.py approve exclusive`,
   이후 `python3 $FHA run --npu --why "<사유>" -- <명령>`. 아니면 사용자가 정한 방식으로. 다른 사람의 장치는 합의 없이 쓰지 않는다.
 - 컴파일 성능 수치(추정)와 실측 지연을 섞어 보고하지 않는다. 동기화 대기는 지연 시간에 넣지 않는다.
-- 눈으로 보고 싶으면 FuryFast 웹(`FuryNo5 inspect-web --root <모델폴더> --tcl-root <산출물폴더>`, 서버에서 띄우고 `ssh -L`)에서
+- 눈으로 보고 싶으면 FuryFast 웹(`FuryNo5 inspect-web --root <모델폴더> --tcl-root <산출물폴더>`, 서버에서 띄우고 [1-quant](1-quant.md)의 방법으로 터널·브라우저를 직접 연다)에서
   EDF 구간·실행 그래프·NPU 시간을 본다. 에이전트는 `GET /api/context`(변경분은 `?since=REV`) 요약만 읽고 원시 trace·전체 TCL은 필요할 때만.
 - 수치 미통과 → 단계 2의 실패 처리(공통 규칙 수리, 3회 한도)로 돌아간다.
 
