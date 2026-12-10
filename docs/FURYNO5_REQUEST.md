@@ -23,3 +23,6 @@
 | `failed to decompose, Cannot view ... strides` (MHA head 합치기) | 명시적 어텐션 + `.contiguous().reshape` |
 | `no populated tactics ... EinsumByVe` (fp32 mm [128,128]x[128,50257]) | vocab 축 4096열씩 분할 후 cat |
 | `aten.full.default: no public EDF region rule` (검증 빌드, forward 안 마스크 생성) | 마스크를 non-persistent 버퍼로 |
+
+## 패키징 필수 조건
+통 컴파일 `.fxbx`는 가중치를 담지 않고 `checkpoint_binding.bind_original_checkpoint`처럼 HF 원본(repo·커밋·파일 sha256)을 참조해야 한다. `build_verified_model`에도 `original_checkpoint` 인자가 필요하다. 번들의 `prepared.pt2`에 담긴 가중치는 패키지에 넣지 않는다.

@@ -1,4 +1,5 @@
 """FHA2 오프라인 테스트: python3 -m unittest discover -s tests -v   (NPU·네트워크·ssh 불필요, host=local로 흉내)"""
+import zipfile
 import contextlib
 import io
 import json
@@ -54,6 +55,22 @@ class Pure(unittest.TestCase):
         with self.assertRaises(fha.Fail):
             fha.require_checked({}, 'a' * 64)
         fha.require_checked({'checked': ['a' * 64]}, 'a' * 64)
+
+    def test_package_must_not_carry_weights(self):
+        ok = {'weight_bytes': 1024, 'original': True}
+        self.assertIsNone(fha.weights_reason(ok))
+        self.assertIsNotNone(fha.weights_reason({**ok, 'weight_bytes': 100 << 20}))
+        self.assertIsNotNone(fha.weights_reason({**ok, 'original': False}))
+        # 검사 스크립트를 실제 zip에 돌려 본다
+        ref = {'repo': 'o/n', 'revision': 'a' * 40, 'files': {'model.safetensors': 'b' * 64}}
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / 'x.fxbx'
+            with zipfile.ZipFile(p, 'w') as z:
+                z.writestr('edfs/k.edf', 'x')
+                z.writestr('weights/model.safetensors', 'w' * 100)
+                z.writestr('original_checkpoint.json', json.dumps(ref))
+            r = subprocess.run([sys.executable, '-c', fha.INSPECT_PY, str(p)], capture_output=True, text=True)
+            self.assertEqual(json.loads(r.stdout), {'edfs': 1, 'steps': 0, 'weight_bytes': 100, 'original': True}, r.stderr)
 
     def test_lint_source(self):
         src = ("import torch\nfrom torch import nn\n"

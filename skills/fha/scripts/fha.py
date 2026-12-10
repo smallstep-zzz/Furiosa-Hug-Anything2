@@ -432,12 +432,23 @@ print(json.dumps({"repo": repo, "commit": info.oid, "sha256": h.hexdigest(), "de
 
 
 MAX_EDFS = 16  # 통 컴파일 번들은 Runnable 이 1~소수(YOLO26 통 구간 10개)
-INSPECT_PY = """import json,sys,zipfile
-z=zipfile.ZipFile(sys.argv[1]); n=z.namelist(); steps=0
-if "fxbex.provenance.json" in n:
-    plan=json.loads(z.read("fxbex.provenance.json")).get("execution_plan") or {}
-    steps=max([len(e.get("steps",[])) for e in plan.get("entries",{}).values()] or [0])
-print(json.dumps({"edfs":sum(x.endswith((".edf",".runnable")) for x in n),"steps":steps}))
+MAX_WEIGHT_BYTES = 8 << 20  # 설정에서 계산되는 작은 버퍼(rotary 등)만 허용. 가중치는 담지 않는다
+INSPECT_PY = """import json,re,sys,zipfile
+z=zipfile.ZipFile(sys.argv[1]); n=z.namelist(); steps=0; sources=[]
+def read(m): return json.loads(z.read(m))
+if "original_checkpoint.json" in n: sources.append(read("original_checkpoint.json"))
+for m in ("fxbex.provenance.json","execution_plan.json"):
+    if m in n:
+        d=read(m); plan=d.get("execution_plan",d) or {}
+        steps=max([steps]+[len(e.get("steps",[])) for e in plan.get("entries",{}).values()])
+        sources.append((plan.get("source_metadata") or {}).get("checkpoint"))
+def ok(c):
+    return (isinstance(c,dict) and re.fullmatch(r"[\\w.-]+/[\\w.-]+",str(c.get("repo",""))) and re.fullmatch("[0-9a-f]{40}",str(c.get("revision","")))
+            and isinstance(c.get("files"),dict) and c["files"] and all(re.fullmatch("[0-9a-f]{64}",str(h)) for h in c["files"].values()))
+W=(".safetensors",".pt",".pt2",".pth",".bin",".ckpt",".onnx")
+print(json.dumps({"edfs":sum(x.endswith((".edf",".runnable")) for x in n),"steps":steps,
+    "weight_bytes":sum(i.file_size for i in z.infolist() if i.filename.startswith("weights/") or i.filename.endswith(W)),
+    "original":any(map(ok,sources))}))
 """
 
 
@@ -450,7 +461,16 @@ def fragmented_reason(info):
     return None
 
 
-def check_whole_compiled(c, path):
+def weights_reason(info):
+    """.fxbx 는 가볍게: 가중치를 담지 않고 HF 원본(repo·커밋·파일 sha256)을 참조해야 한다."""
+    if info['weight_bytes'] > MAX_WEIGHT_BYTES:
+        return f'패키지에 가중치 파일 {info["weight_bytes"] >> 20}MiB가 들어 있습니다(원본 참조형이어야 함)'
+    if not info['original']:
+        return 'HF 원본 체크포인트 참조(repo·40자리 커밋·파일 sha256)가 없습니다. 받는 쪽이 가중치를 가져올 수 없습니다'
+    return None
+
+
+def check_package(c, path):
     """게시 전 필수. 읽을 수 없으면 거부한다."""
     if c['host'] == 'local':
         r = subprocess.run([sys.executable, '-c', INSPECT_PY, path], capture_output=True, text=True)
@@ -458,14 +478,15 @@ def check_whole_compiled(c, path):
         r = sh(c, f'python3 -c {shlex.quote(INSPECT_PY)} {shlex.quote(path)}')
     if r.returncode:
         raise Fail('패키지를 검사할 수 없어 게시하지 않습니다: ' + r.stderr.strip()[-200:])
-    reason = fragmented_reason(json.loads(r.stdout.strip().splitlines()[-1]))
-    if reason:
-        raise Fail(f'게시 거부: {reason}. 최종 산출물은 통 컴파일(build_whole) 결과여야 합니다.')
+    info = json.loads(r.stdout.strip().splitlines()[-1])
+    reasons = [x for x in (fragmented_reason(info), weights_reason(info)) if x]
+    if reasons:
+        raise Fail('게시 거부: ' + ' / '.join(reasons))
 
 
 def require_checked(s, sha):
     if sha not in s.get('checked', []):
-        raise Fail('게시 거부: 이 파일은 통 컴파일 검사를 통과해 hf-upload 한 기록이 없습니다')
+        raise Fail('게시 거부: 이 파일은 패키지 검사(통 컴파일·원본 가중치 참조)를 통과해 hf-upload 한 기록이 없습니다')
 
 
 def cmd_hf_upload(a):
@@ -480,7 +501,7 @@ def cmd_hf_upload(a):
         raise Fail('--version은 영문·숫자·_ . - 만')
     if a.via_pc and owner_of(repo) not in hf_names():
         raise Fail(f'PC의 HF 로그인으로는 {owner_of(repo)}에 올릴 수 없습니다(`fha.py accounts`로 확인)')
-    check_whole_compiled(c, a.file)
+    check_package(c, a.file)
     dest = f'releases/{a.version}/{Path(a.file).name}'
     args = f'{shlex.quote(repo)} __FILE__ {shlex.quote(dest)} {0 if a.public else 1}'
     if a.via_pc:  # 서버의 HF 계정이 내 것이 아닐 때: 파일을 PC로 가져와 PC 로그인으로 올린다
@@ -516,7 +537,7 @@ def cmd_entry(a):
              'source_repo': j.get('repo', ''), 'source_revision': card.get('revision', ''),
              'source_license': card.get('license', ''), 'package_license': card.get('license', '')}
     release = {'version': up['dest'].split('/')[1], 'target': 'Furiosa RNGD', 'precision': 'BF16', 'sdk_version': '',
-               'runtime_version': '', 'adapter': 'execution_plan', 'weights_mode': 'external',
+               'runtime_version': '', 'adapter': 'execution_plan', 'weights_mode': 'original_checkpoint',
                'artifact_url': up['url'], 'author_sha256': up['sha256']}
     for kv in a.set or []:
         k, _, v = kv.partition('=')

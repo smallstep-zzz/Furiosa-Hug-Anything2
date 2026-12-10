@@ -12,3 +12,5 @@
 5. `fha.py stage "로드 중" --step "모델 선정"`. 다운로드가 끝났는지는 `status`(download 종료코드=0)로 확인.
 
 **비공개 저장소:** 서버의 HF 로그인이 다른 계정이면 서버에서 받지 말고 `python3 $FHA download --via-pc`(이 PC의 로그인으로 받아 scp). 모델 주소는 `https://huggingface.co/<org>/<name>/resolve/<rev>/<파일>` 형식. 모델 소스(.py)가 있으면 같이 받아 둔다(구조 확인용).
+
+**원본 가중치 기록:** 패키지가 참조할 수 있게 safetensors/PyTorch 파일 이름과 sha256, 40자리 커밋을 기록한다. ONNX만 있으면 원본 참조형 패키지를 만들 수 없다는 것을 이때 먼저 알린다.

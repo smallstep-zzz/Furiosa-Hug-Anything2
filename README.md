@@ -39,7 +39,7 @@ claude plugin install fha2@fha2-local
 
 새 채팅을 열면 스킬 `fha2:fha` 와 훅이 켜집니다. 비공개 저장소라 이 PC의 git 로그인이 필요합니다.
 
-통 컴파일 번들 검증(`coarse_verify`)은 FuryNo5에 아직 합쳐지지 않았고, 통 컴파일 `.fxbx` 패키징 도구는 아직 없습니다.
+통 컴파일 번들 검증(`coarse_verify`)은 FuryNo5에 아직 합쳐지지 않았고, 통 컴파일 `.fxbx` 패키징 도구는 아직 없습니다. 게시하는 `.fxbx`는 가중치를 담지 않고 HF 원본을 참조해야 합니다.
 
 ### 설치 없이 시험
 
