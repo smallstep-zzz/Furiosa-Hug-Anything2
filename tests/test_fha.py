@@ -72,6 +72,23 @@ class Pure(unittest.TestCase):
             r = subprocess.run([sys.executable, '-c', fha.INSPECT_PY, str(p)], capture_output=True, text=True)
             self.assertEqual(json.loads(r.stdout), {'edfs': 1, 'steps': 0, 'weight_bytes': 100, 'original': True}, r.stderr)
 
+    def test_runtime_override_reaches_child_processes(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            (t / 'ov').mkdir()
+            shutil.copy(Path(fha.__file__).parent.parent / 'template/overrides/sitecustomize.py', t / 'ov')
+            (t / 'lib.py').write_text('def f(x):\n    if x < 0: raise ValueError("bad")\n    return x\n')
+            (t / 'ov/fix_f.py').write_text("from fha_override import replace\n@replace('lib', 'f')\n"
+                                           "def new(original, x):\n    return original(max(x, 0))\n")
+            env = {**os.environ, 'PYTHONPATH': f'{t}/ov{os.pathsep}{t}'}
+            child = 'import subprocess,sys;subprocess.run([sys.executable,"-c","import lib;print(lib.f(-1))"])'
+            r = subprocess.run([sys.executable, '-c', child], capture_output=True, text=True, env=env)
+            self.assertEqual(r.stdout.strip(), '0', r.stderr)
+            self.assertIn('FHA override 호출: lib.f', r.stderr)
+            (t / 'ov/fix_f.py').write_text('import no_such_module\n')
+            r = subprocess.run([sys.executable, '-c', 'print("ran")'], capture_output=True, text=True, env=env)
+            self.assertEqual((r.returncode, r.stdout), (70, ''), r.stderr)
+
     def test_account_problems(self):
         s = {'config': {'awesome': {'repo': 'me/FA'}, 'hfNamespace': 'me'}}
         old = fha.gh_names, fha.hf_names

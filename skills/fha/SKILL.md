@@ -33,7 +33,7 @@ description: 허깅페이스·GitHub·ONNX 모델을 Furiosa RNGD NPU용 .fxbx�
 4. HF 업로드·GitHub 생성/푸시·서버 삭제는 사용자 "예"를 받은 뒤 `fha.py approve <hf|awesome|lab|cleanup>`. 훅이 승인 없는 시도를 막는다.
 5. 토큰·비밀번호는 채팅과 명령에 넣지 않는다. 로그인은 사용자가 직접(`hf auth login`, `gh auth login`).
 6. NPU 독점(`fury run -x`)은 사용자가 정한 자기 장치 또는 합의된 경우만. 남의 작업을 멈추지 않는다.
-7. 같은 문제는 3회 시도 후 사용자에게 한 번에 정리해 묻는다. 우회는 FuryNo5 작업 브랜치에 옵션으로(기본 동작 유지) 넣고 `FURYNO5_ISSUES.md`에 쌓는다.
+7. 같은 문제는 3회 시도 후 사용자에게 한 번에 정리해 묻는다. FuryNo5 함수 오류는 런타임 교체(steps/2)로 고치고 `FURYNO5_ISSUES.md`에 쌓는다.
 8. 포팅은 한 번에 하나. 긴 작업은 `--detach` 직후 `python3 $FHA wait <이름>`을 Bash `run_in_background`로 건다. 끝나거나 실패하면 알림이 오니 직접 반복 조회하지 않고, 알림을 받으면 결과 파일을 확인해 사용자에게 알린다.
 9. 모델 가중치·컴파일 결과·`.fxbx`를 GitHub(FuryLab·FuryAwesome)에 올리지 않는다. 패키지는 HF에만.
 10. 모르는 것은 "미확인"으로 남긴다. 추측으로 문서·카탈로그를 채우지 않는다.

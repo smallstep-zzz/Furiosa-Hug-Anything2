@@ -204,7 +204,9 @@ def env_prefix(c, j):
     e = {'FHA_CACHE': cache, 'FHA_WORK': work, 'FHA_MEM_GIB': c['memGiB'], 'FHA_NPU': c['npu']}
     if c['furyUser']:
         e['FURY_USER'] = c['furyUser']
-    return ' '.join(f'export {k}={shlex.quote(str(v))};' for k, v in e.items())
+    env = ' '.join(f'export {k}={shlex.quote(str(v))};' for k, v in e.items())
+    # 런타임 교체(template/overrides)가 있으면 모든 파이썬 프로세스가 읽게 앞에 둔다
+    return env + f' export PYTHONPATH={shlex.quote(work + "/overrides")}${{PYTHONPATH:+:$PYTHONPATH}};'
 
 
 def build_run(c, j, kind, raw, why='', tag=None):
