@@ -395,6 +395,37 @@ def cmd_status(a):
     print(r.stdout.strip() or '(실행 기록 없음)')
 
 
+def cmd_wait(a):
+    """분리 실행이 끝날 때까지 이 PC에서 기다린다. 에이전트가 Bash run_in_background로 돌리면 종료가 곧 알림이다."""
+    s = load()
+    c, j = need_cfg(s), need_job(s)
+    t = shlex.quote(f'{dirs(c, j)[1]}/runs/{a.tag}')
+    probe = (f't={t}; if [ ! -d $t ]; then echo NONE; elif [ -f $t/run.exit ]; then echo "EXIT $(cat $t/run.exit)"; '
+             'elif kill -0 $(cat $t/pid 2>/dev/null) 2>/dev/null; then echo RUN; else echo GONE; fi')
+    lost = gone = 0
+    while True:
+        try:
+            state = sh(c, probe, 60).stdout.strip().split('\n')[-1]
+        except subprocess.TimeoutExpired:
+            state = ''
+        if state == 'NONE':
+            raise Fail(f'실행 기록이 없습니다: {a.tag}')
+        if state.startswith('EXIT '):
+            break
+        lost = lost + 1 if not state else 0
+        gone = gone + 1 if state == 'GONE' else 0
+        if gone >= 2 or lost >= 20:  # GONE은 두 번 확인(시작·종료 순간의 틈), 접속 실패는 20번까지 버틴다
+            break
+        time.sleep(a.interval)
+    log = sh(c, f'tail -n 15 {t}/run.log', 60).stdout.rstrip() if state else ''
+    code = int(state.split()[1]) if state.startswith('EXIT ') else None
+    word = ('접속 끊김(결과 모름)' if not state else '중단됨(종료 기록 없음)' if code is None
+            else '완료(종료코드 0, 산출물 확인 필요)' if code == 0 else f'실패(종료코드 {code})')
+    print(f'[{a.tag}] {word}\n{log}')
+    if code != 0:
+        raise SystemExit(1)
+
+
 def cmd_approve(a):
     s = load()
     j = need_job(s)
@@ -760,51 +791,6 @@ def cmd_accounts(a):
     print('\n'.join('! ' + x for x in probs) if probs else '계정·소유자 일치(FuryAwesome·FuryLab·HF 네임스페이스)')
 
 
-# ---------- 모델 소스 사전 점검 ----------
-INPLACE = re.compile(r'\.(masked_fill_|index_put_|index_add_|scatter_|add_|mul_|copy_|fill_|zero_|clamp_)\(')
-CONST_CALLS = {'full', 'triu', 'tril', 'ones', 'zeros'}  # arange 는 실제로 통과했다
-BIG_OUT = 32768
-
-
-def lint_source(text):
-    """알려진 컴파일 실패 패턴을 찾는다(조언용). 반환: [(줄, 코드, 메시지)]"""
-    import ast
-    out = []
-    lines = text.splitlines()
-    for i, ln in enumerate(lines, 1):
-        code = ln.split('#')[0]
-        if 'MultiheadAttention' in code:
-            out.append((i, 'mha', 'nn.MultiheadAttention: bool 마스크는 masked_fill_(제자리 연산), head 합치기는 비연속 view로 실패한 적 있음 → 명시적 어텐션(qkv linear→reshape/transpose→SDPA→transpose.contiguous.reshape)'))
-        if INPLACE.search(code):
-            out.append((i, 'inplace', '제자리 연산(Mutable operation) → 비제자리 연산으로'))
-        if re.search(r'\.(transpose|permute)\([^)]*\)\s*\.view\(', code):
-            out.append((i, 'view', 'transpose/permute 뒤 .view: 비연속 텐서 view로 실패 → .contiguous().reshape(...)'))
-        for m in re.finditer(r'(?:nn\.)?Linear\(\s*[\w.]+\s*,\s*(\d+)', code):
-            if int(m.group(1)) >= BIG_OUT:
-                out.append((i, 'big-head', f'출력 {m.group(1)}열 fp32 Linear: EinsumByVe lowering 실패 사례(vocab 50257) → 4096열씩 나눠 계산 후 cat'))
-    try:
-        tree = ast.parse(text)
-    except SyntaxError as e:
-        return out + [(e.lineno or 1, 'syntax', '파이썬 구문 오류: ' + str(e.msg))]
-    for fn in ast.walk(tree):
-        if isinstance(fn, ast.FunctionDef) and fn.name == 'forward':
-            for n in ast.walk(fn):
-                if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in CONST_CALLS \
-                        and isinstance(n.func.value, ast.Name) and n.func.value.id == 'torch':
-                    out.append((n.lineno, 'const-in-forward', f'forward 안 torch.{n.func.attr}: 검증 빌드 경로에 aten.full 규칙이 없음 → __init__에서 register_buffer(persistent=False)로 미리 생성'))
-    return sorted(set(out))
-
-
-def cmd_lint(a):
-    n = 0
-    for f in a.files:
-        for line, code, msg in lint_source(Path(f).read_text()):
-            print(f'{f}:{line} [{code}] {msg}')
-            n += 1
-    print(f'{n}건(조언용: 컴파일러가 실제로 거부할 때까지 고치지 않아도 됨)' if n else '알려진 패턴 없음')
-
-
-
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest='c', required=True)
@@ -828,6 +814,8 @@ def main(argv=None):
     sp = add('download', cmd_download, '모델 내려받기(분리 실행)')
     sp.add_argument('--dry', action='store_true'); sp.add_argument('--via-pc', action='store_true')
     add('status', cmd_status, '작업·실행 기록 한 줄 요약')
+    sp = add('wait', cmd_wait, '분리 실행이 끝날 때까지 대기(백그라운드로 돌려 알림 받기)')
+    sp.add_argument('tag'); sp.add_argument('--interval', type=float, default=30)
     sp = add('approve', cmd_approve, '사용자의 "예"를 기록')
     sp.add_argument('kind', choices=APPROVALS)
     add('end', cmd_end, '작업 종료 기록')
@@ -845,8 +833,6 @@ def main(argv=None):
     sp = add('clean', cmd_clean, '서버 정리: list 후 사용자 승인 → rm')
     sp.add_argument('op', choices=['list', 'rm']); sp.add_argument('paths', nargs='*')
     add('accounts', cmd_accounts, 'gh·HF 로그인과 설정된 저장소 소유자 비교')
-    sp = add('lint', cmd_lint, '모델 소스의 알려진 컴파일 실패 패턴 점검(조언)')
-    sp.add_argument('files', nargs='+')
     a = p.parse_args(argv)
     a.fn(a)
 

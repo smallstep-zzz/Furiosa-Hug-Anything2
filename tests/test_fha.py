@@ -72,18 +72,6 @@ class Pure(unittest.TestCase):
             r = subprocess.run([sys.executable, '-c', fha.INSPECT_PY, str(p)], capture_output=True, text=True)
             self.assertEqual(json.loads(r.stdout), {'edfs': 1, 'steps': 0, 'weight_bytes': 100, 'original': True}, r.stderr)
 
-    def test_lint_source(self):
-        src = ("import torch\nfrom torch import nn\n"
-               "class M(nn.Module):\n"
-               "    def __init__(self):\n        super().__init__()\n"
-               "        self.a = nn.MultiheadAttention(8, 2)\n        self.h = nn.Linear(8, 50257)\n"
-               "    def forward(self, x):\n"
-               "        m = torch.triu(torch.full((4, 4), float('-inf')), 1)\n"
-               "        y = x.transpose(1, 2).view(2, 4)\n        y.masked_fill_(m > 0, 0)\n        return y\n")
-        codes = {c for _, c, _ in fha.lint_source(src)}
-        self.assertEqual(codes, {'mha', 'big-head', 'const-in-forward', 'view', 'inplace'})
-        self.assertEqual(fha.lint_source('class A:\n    def forward(self, x):\n        return x + 1\n'), [])
-
     def test_account_problems(self):
         s = {'config': {'awesome': {'repo': 'me/FA'}, 'hfNamespace': 'me'}}
         old = fha.gh_names, fha.hf_names

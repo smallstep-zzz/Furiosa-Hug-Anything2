@@ -26,6 +26,6 @@
 - `build_whole` 번들(`final_bundle`)을 `.fxbx`로 만드는 일반 명령은 아직 없다. `python -m tplmachine.fxb_export`는 이미 준비된 컴파일 디렉터리용이다.
 - 서버의 fxbx(0.x)에는 `build_model`이 없고 CLI는 `inspect|validate|describe|run|predict|doctor` 이다.
 
-**실측 메모(SmallLLM, 2026-12-09):** `build_verified_model`로 `.fxbx`(6MB, 가중치 미포함=weightless, 커널 119개) + `.fxbx.verified/`(가중치·검증 증거)가 만들어졌다. 배포 시 둘을 함께 다룬다.
+`build_verified_model`의 `.fxbx`(가중치 미포함)와 `.fxbx.verified/`(가중치·검증 증거)는 함께 다룬다.
 이 파일은 native FXB라 `fxbx validate`가 `NATIVE_FXB_REQUIRES_EXPLICIT_LOADER`로 거부한다 → `fxbx inspect` 또는 `fxbx.ExecutionFXB(path, weights=SafeTensorWeights(<.verified/weights>))`로 쓴다.
-`fragmentation_review: review_required`(개별 커널 119개)가 결과에 남는다: 게시 전 사용자에게 알린다.
+`fragmentation_review: review_required`(개별 커널 다수)가 결과에 남는다: 게시 전 사용자에게 알린다.
