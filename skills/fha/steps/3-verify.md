@@ -24,11 +24,11 @@
 ## 1순위: 컴파일한 번들을 다시 컴파일하지 않고 NPU로 검증 (`coarse_verify`)
 `build_whole`이 성공하면(`final_bundle`) 같은 모델을 다시 컴파일하지 않고, 기록된 SDK Runnable을 재생해 NPU에서 돌리고 컴파일 때 저장한 CPU 출력과 비교한다.
 ```
-python3 $FHA run --npu --why "<사유>" -- "cd <작업폴더> && PYTHONPATH=<FuryNo5> <python> -m tplmachine.coarse_verify \
+python3 $FHA run --npu --why "<사유>" -- "cd <작업폴더> && PYTHONPATH=<FuryNo5> <python> -m furyno5.coarse_verify \
   --bundle <OUT>/build/attempt-N/bundle --captured <OUT>/captured --atol <사용자값> --rtol <사용자값> --repeats 3 --output <OUT>/verify.json"
 ```
 `status: verified`, `compile_calls: 0`, `cpu_fallback: false` 가 나와야 한다. 허용 오차는 사용자가 정한다. **한계:** 공식 NPU trace는 수집하지 않는다(`npu_trace: not_collected`) → 게이트 1은 아직 미확인으로 적는다.
-이 모듈은 FuryNo5의 `tplmachine/coarse_verify.py`(로컬 브랜치 feat/coarse-verify, 아직 PR 아님)다. 없으면 PYTHONPATH의 FuryNo5 체크아웃에 복사해 쓴다.
+이 모듈은 FuryNo5의 `furyno5/coarse_verify.py`(로컬 브랜치 feat/coarse-verify, 아직 PR 아님)다. 없으면 PYTHONPATH의 FuryNo5 체크아웃에 복사해 쓴다.
 
 ## 최종 산출물은 통 컴파일이어야 한다 (게이트 0)
 컴파일러는 통으로 된 그래프를 봐야 최적화한다. 개별 커널(TCL) 컴파일은 실패 원인 확인·수정 후 빠른 점검용이고, 그 결과를 패키징해 게시하면 실행 그래프만 이어 붙인 꼴이라 느리다.
@@ -36,7 +36,7 @@ python3 $FHA run --npu --why "<사유>" -- "cd <작업폴더> && PYTHONPATH=<Fur
 `build_verified_model` 의 `.fxbx`는 개별 커널이므로 게시용이 아니다.
 
 ## 2순위(통 컴파일 `.fxbx` 경로가 생기기 전의 임시, 확인용): `build_verified_model`
-FuryNo5 `tclmachine.build_verified_model(model, example_inputs, './이름.fxbx', validation_inputs=[...], atol=, rtol=, repeats=3)` (소스: `tplmachine/verified_build.py`, 문서: FuryNo5 `docs/VERIFIED_BUILD.md`).
+FuryNo5 `furyno5.build_verified_model(model, example_inputs, './이름.fxbx', validation_inputs=[...], atol=, rtol=, repeats=3)` (소스: `furyno5/verified_build.py`, 문서: FuryNo5 `docs/VERIFIED_BUILD.md`).
 컴파일 → `.fxbx` 패키징 → CPU 기준값 → **새 프로세스에서 fxbX로 컴파일 없이 재적재**해 수치·상태·NPU trace까지 확인하고, 통과해야 최종 파일을 만든다(`status == 'verified'`).
 - 모델은 eval·frozen `nn.Module`, 입력은 평탄한 연속 CPU 텐서. `atol/rtol`은 사용자가 정하며 자동으로 풀지 않는다. 출력 경로는 새 이름(덮어쓰기 없음).
 - 산출물: `이름.fxbx`, `이름.fxbx.verified/{result.json,qualification.json,weights/,replay.json,qualification-trace.json}`. 실패하면 `candidate.fxb`와 오류 증거가 남는다(배포 금지).

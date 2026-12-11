@@ -7,7 +7,7 @@ fix_<이름>.py 예:
     # 검증: <원본과의 수치 비교 결과>
     from fha_override import replace
 
-    @replace('tplmachine.<모듈>', '<함수>')
+    @replace('furyno5.<모듈>', '<함수>')
     def new(original, *args, **kwargs):
         if <문제 상황이 아니면>:
             return original(*args, **kwargs)

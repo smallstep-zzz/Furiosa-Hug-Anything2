@@ -3,7 +3,7 @@
 상태: **초안(게시 안 함)**. FuryNo5 저장소에 이슈로 올리려면 사용자 승인이 필요하다.
 
 ## 문제
-`tplmachine.coarse_export.build_whole`이 만든 `final_bundle`(`coarse-stage-bundle.v1`)을 NPU로 검증하고 `.fxbx`로 패키징하는 **일반 명령이 없다**(FuryNo5 main 8a77f89 기준).
+`furyno5.coarse_export.build_whole`이 만든 `final_bundle`(`coarse-stage-bundle.v1`)을 NPU로 검증하고 `.fxbx`로 패키징하는 **일반 명령이 없다**(FuryNo5 main 8a77f89 기준).
 - `tests/hardware/run_coarse_bundle.py`는 YOLO 4번들(stem/backbone/neck/decode) 전용.
 - `build_verified_model`은 내부에서 `export_model`(개별 커널)을 호출한다. PR #57 이후 `FURYNO5_ALLOW_PER_KERNEL=1` 없이는 거부된다.
 → 전체 그래프로 컴파일한 모델도 검증·배포하려면 개별 커널 경로로 처음부터 다시 컴파일해야 한다.

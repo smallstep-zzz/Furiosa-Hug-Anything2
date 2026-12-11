@@ -2,7 +2,7 @@
 
 1. FuryNo5가 패키지를 만든다(FHA2는 만들지 않는다). **`.fxbx`에는 가중치를 담지 않는다. `--standalone`을 쓰지 않는다.**
    공식 `.fxb`처럼 HF 원본(repo·40자리 커밋·파일 sha256)을 적고, 실행할 때 fxbX가 받아 sha256을 확인한다.
-   - FuryNo5 기능: `tplmachine/checkpoint_binding.py` 의 `bind_original_checkpoint`. `export_model(..., original_checkpoint={'repo','revision','root': <로컬 스냅샷>,'files': [...]})` 로 켠다.
+   - FuryNo5 기능: `furyno5/checkpoint_binding.py` 의 `bind_original_checkpoint`. `export_model(..., original_checkpoint={'repo','revision','root': <로컬 스냅샷>,'files': [...]})` 로 켠다.
      원본 키 이름이 달라도 값이 같으면 찾아 묶고, 설정에서 계산되는 버퍼만 패키지에 담는다. 값이 다른(변환한) 파라미터는 보고만 하고 추측하지 않는다.
    - 원본은 safetensors 또는 PyTorch 단일 파일이어야 한다. **ONNX만 있거나 전치·dtype 외 변환이 필요한 모델은 이 방식이 안 된다** → 가중치를 몰래 담지 말고 멈춰서 사용자에게 묻는다
      (예: 변환한 safetensors를 사용자 HF 저장소에 따로 올리고 그것을 원본으로 참조).
@@ -22,8 +22,8 @@
 
 **경로 정리(기존 FHA 기준):**
 - 모델 객체가 있으면 단계 3의 `build_verified_model`이 패키징까지 한다(권장: 검증 포함).
-- 이미 풀어 둔 패키지 디렉터리는 `tplmachine.fxb_export.package.build(src, out, standalone=False, source_url=, source_revision=)` 로 묶고 원본 참조를 담는다.
-- `build_whole` 번들(`final_bundle`)을 `.fxbx`로 만드는 일반 명령은 아직 없다. `python -m tplmachine.fxb_export`는 이미 준비된 컴파일 디렉터리용이다.
+- 이미 풀어 둔 패키지 디렉터리는 `furyno5.fxb_export.package.build(src, out, standalone=False, source_url=, source_revision=)` 로 묶고 원본 참조를 담는다.
+- `build_whole` 번들(`final_bundle`)을 `.fxbx`로 만드는 일반 명령은 아직 없다. `python -m furyno5.fxb_export`는 이미 준비된 컴파일 디렉터리용이다.
 - 서버의 fxbx(0.x)에는 `build_model`이 없고 CLI는 `inspect|validate|describe|run|predict|doctor` 이다.
 
 `build_verified_model`의 `.fxbx`(가중치 미포함)와 `.fxbx.verified/`(가중치·검증 증거)는 함께 다룬다.

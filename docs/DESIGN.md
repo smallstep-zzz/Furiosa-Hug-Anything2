@@ -9,7 +9,7 @@
 | 문서에 7단계(산출물 보관)가 없음, FuryLab 언급 0 (§1) | 단계 7에 FuryLab 보관 질문과 `lab export/push`. 기존 FHA에 합치지 않음 |
 | 산출물이 스킬 저장소로 유입 (§D) | 산출물은 서버 작업 폴더 → 사용자 FuryLab. 큰 파일 자동 제외 |
 | 끊긴 참조 다수 (§A) | 저장소 밖 문서는 FuryNo5/FuryFast 저장소의 문서 이름만 가리킴. 상대경로 `../../docs` 없음(스킬 폴더 독립) |
-| 이름 혼재(TCLMachine/TPLMachine/FuryNo5, FXBEX/fxbX) | FuryNo5·fxbX만 사용. 코드 import 이름(`tplmachine`)만 그대로 |
+| 이름 혼재(FuryNo5/FuryNo5/FuryNo5, FXBEX/fxbX) | FuryNo5·fxbX만 사용. 코드 import 이름(`furyno5`)만 그대로 |
 | 최적화·캠페인이 평범한 포팅에도 로드됨 (§4 추천) | 아예 포함하지 않음(아래 "가져오지 않은 것") |
 | 하드코딩된 개인 저장소(smallstep-zzz) | FuryAwesome·FuryLab·HF 네임스페이스 모두 사용자 입력. FuryNo5·FuryFast·FuryFriends 주소만 도구 출처로 남음 |
 

@@ -4,12 +4,12 @@
 연산 하나씩 컴파일하지 않는다. 경계가 없으면 `semantic_boundary_repair_required` 로 멈추고, 그 규칙/레이아웃을 FuryNo5에서 고친다.
 
 0. 시작 전: 작업 폴더에 `choice.json`(단계 1의 선택 기록)이 있는지 본다. 없으면 단계 1로 돌아간다.
-1. 서버의 FuryNo5 위치: `python3 $FHA run --plain -- "python -c 'import tplmachine;print(tplmachine.__file__)'"`.
+1. 서버의 FuryNo5 위치: `python3 $FHA run --plain -- "python -c 'import furyno5;print(furyno5.__file__)'"`.
    없으면 사용자에게 묻지 말고 바로 내려받는다(작업 폴더 = `setup`의 work 값):
    `python3 $FHA run --plain -- "git clone --depth 1 https://github.com/smallstep-zzz/FuryNo5 <작업 폴더>/FuryNo5"`
    서버가 GitHub에 못 닿으면 이 PC에서 clone해 scp한다. 받은 뒤 위 import 명령으로 다시 확인한다. SDK·드라이버 업그레이드나 재부팅 금지.
 2. 모델을 로드해 대표 입력 2세트(`a`, `b`)를 만들고(단계 0에서 정한 입력 조건, 1에서 정한 양자화 반영) 호출:
-   `tplmachine.coarse_export.build_whole(model, {"a": inputs_a, "b": inputs_b}, OUT)` — 스크립트는 작업 폴더에 둔다.
+   `furyno5.coarse_export.build_whole(model, {"a": inputs_a, "b": inputs_b}, OUT)` — 스크립트는 작업 폴더에 둔다.
 3. 무거운 작업이므로 `python3 $FHA run --detach compile -- python build.py` (FuryFriends면 줄서기, 아니면 직렬화). 바로 이어서 `python3 $FHA wait compile`을 백그라운드로 건다(SKILL 규칙 8). `build.py`는 아래 \"실행할 때\"의 파이썬으로 실행한다.
    돌려놓고 사용자에게 돌려준다. 기다리거나 반복 조회하지 않는다.
 4. 끝나면(사용자가 묻거나 돌아왔을 때) `fha.py status` 한 번 → `OUT/build/result.json`, `history.json`(분할 트리)만 읽는다.
@@ -19,7 +19,7 @@
    - 컴파일 오류 → 먼저 FuryNo5의 어느 함수(ATen에 대응하는 TCL 생성·규칙 함수)가 냈는지 찾는다. 함수 오류면 아래 "런타임 교체"로 고친다.
      함수 오류가 아니면(입력·환경·메모리 등) 상황에 맞게 처리한다. 모델 이름별 예외 금지: 같은 구조의 다른 모델도 통과해야 한다.
      이 스킬에는 특정 모델의 우회법을 적지 않는다.
-   - 가이드: FuryNo5 체크아웃의 `docs/REPAIR_GUIDE.md`, `python -m tplmachine.repair route compile --kind <family>`.
+   - 가이드: FuryNo5 체크아웃의 `docs/REPAIR_GUIDE.md`, `python -m furyno5.repair route compile --kind <family>`.
    - 문제마다 **최대 3회**. 매 시도의 이유·변경·검증·남은 실패를 `FURYNO5_ISSUES.md` 에 적는다. 초과하면 관련 문제를 묶어 사용자에게 한 번에 묻는다.
 6. 컴파일 번들은 "컴파일됨"일 뿐이다. NPU 수치·trace는 단계 3. `fha.py stage "컴파일 N/M 영역" --step 컴파일`.
 
