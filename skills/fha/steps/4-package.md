@@ -9,7 +9,7 @@
    - 통 컴파일 번들용 패키징에는 아직 이 연결이 없다(`build_verified_model`에도 인자가 없다). 게시는 `hf-upload`가 거부한다.
    원본 주소·리비전은 단계 0의 고정 값을 그대로 쓴다.
 2. `fxbx inspect <파일>`, `fxbx validate <파일>`. 파일명: 모델·dtype·컨텍스트/해상도·SDK가 드러나게.
-3. **새 환경 적재 확인**(서버, 상속 없는 venv): `python -m venv fury && source fury/bin/activate && python -m pip install --upgrade fxbx` 후
+3. **새 환경 적재 확인**(서버, 상속 없는 venv): `python -m venv fury && source fury/bin/activate && python -m pip install --upgrade fxbx` 후(fxbx가 서버에 없으면 묻지 말고 이 설치를 바로 한다)
    `fxbx run <파일> --sample` 을 두 번 연속 실행. 어댑터 의존성은 패키지가 선언한 버전으로 받아진다(설치 줄에 따로 붙이지 않는다).
    producer의 PYTHONPATH·작업 폴더 없이 되어야 한다. 환경 실패를 모델 계산 오류로 고치지 않는다.
 4. 사용한 SDK·fxbx 버전을 기록한다(카탈로그에 들어감): `furiosa-smi --version` 계열, `python -m pip show fxbx`.

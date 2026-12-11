@@ -1,11 +1,13 @@
 # 1 양자화 — FuryFast로 어떻게 포팅할지 결정
 
-원본이 커서 줄이고 싶을 수 있다. 사용자에게 한 번 묻는다(AskUserQuestion):
-**바로 시작**(양자화·구조 변경 없음, 그대로 FuryNo5로) / **최적화 옵션**(FuryFast에서 고르기).
+**포팅 전에 FuryFast를 거치는 것이 기본 경로다.** 권하고 넘어가지 않는다. 사용자가 "바로 시작"을 직접 고른 경우에만 건너뛴다.
 
-- 바로 시작 → `choice.json` 에 `{"quant":"none"}` 을 작업 폴더에 남기고 단계 2.
-- 최적화 옵션:
-  1. 서버에 FuryFast가 없으면: `pip install "furyfast-core[mcp] @ git+https://github.com/smallstep-zzz/furyfast.git"` (SDK·torch는 건드리지 않는다).
+사용자에게 묻는다(AskUserQuestion, 첫 번째 선택지가 추천):
+**FuryFast에서 고르기 (추천)**(양자화 표·메모리 예측을 보고 고른다) / **바로 시작 (건너뛰기)**(양자화·구조 변경 없음, 그대로 FuryNo5로).
+
+- 바로 시작(사용자가 직접 고른 경우만) → `choice.json` 에 `{"quant":"none","skipped_by_user":true}` 을 작업 폴더에 남기고 단계 2.
+- FuryFast에서 고르기:
+  1. 서버에 FuryFast가 없으면 묻지 말고 바로 설치: `pip install "furyfast-core[mcp] @ git+https://github.com/smallstep-zzz/furyfast.git"` (SDK·torch는 건드리지 않는다). 설치가 실패하면 오류를 알리고 멈춘다.
   2. `python3 $FHA run --plain --detach furyfast -- "furyfast serve --port 0"` (계속 떠 있는 서버이므로 분리 실행)으로 띄우고
      run.log 첫 줄의 `{"url": ...}` 를 읽는다. **화면은 사용자에게 명령을 시키지 말고 직접 띄운다:**
      - 원격이면 터널을 Bash `run_in_background`로 연다: `ssh -N -o ExitOnForwardFailure=yes -L <포트>:127.0.0.1:<포트> <host>`

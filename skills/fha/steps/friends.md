@@ -13,6 +13,6 @@
 - `fury: 대기 중 ...` 는 정상이다. 사람에게 묻지 말고 기다린다(분리 실행 + 완료 확인).
 - 현황: `fury brief`(한 줄) → `fury usage --user <이름>` → `fury report --json`. 점수는 직접 계산하지 않는다.
 - `/root/.furyfriends/` 를 만지거나 `fury` 를 우회하지 않는다. 서버 재시작으로 `fury` 링크가 사라지면 `python3 /root/.furyfriends/fury.py <같은 인자>`(run이 자동으로 대체).
-- 설치(서버에 `fury` 도, `/root/.furyfriends/fury.py` 도 없을 때): 이 PC에서 저장소를 clone해 `python3 fury_setup.py` (인자 없이, 안 되면 `fury_setup.py <별칭> --user <폴더이름>`). 여러 번 실행해도 안전.
+- 설치(서버에 `fury` 도, `/root/.furyfriends/fury.py` 도 없을 때, 묻지 말고 바로): 이 PC에서 저장소를 clone해 `python3 fury_setup.py` (인자 없이, 안 되면 `fury_setup.py <별칭> --user <폴더이름>`). 여러 번 실행해도 안전.
 - 사용자 이름은 `/root/<이름>/` 에서 자동 인식된다. 작업 폴더가 다른 곳이면 `setup --fury-user <이름>`.
 - FuryFriends가 없는 혼자 쓰는 서버: `--friends off`. 그래도 heavy/NPU는 `flock` 으로 한 번에 하나씩만 돈다.
