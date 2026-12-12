@@ -36,5 +36,8 @@ FuryNo5 체크아웃은 고치지 않는다. 고친 함수 `newA`로 `A`를 실�
 - `build_whole`은 torch 모델만 받는다. ONNX는 torch 모델로 옮기고, 컴파일 전에 CPU 출력을 onnxruntime과 비교한다.
 - FuryNo5를 PYTHONPATH로 지정할 때는 `PYTHONPATH=<FuryNo5>:$PYTHONPATH` 로 뒤에 기존 값을 남긴다(빼면 교체가 적용되지 않는다).
 - 서버 파이썬은 SDK가 든 환경을 쓴다(`python3` 기본에는 SDK·torch가 없을 수 있다). 서버의 기존 체크아웃은 건드리지 않고, 비공개 저장소면 이 PC에서 `git archive`로 묶어 작업 폴더에 scp한다(고정 커밋 기록).
-- `build_whole(model, {"a":(x,), "b":(y,)}, OUT, process_memory_limit=<메모리 상한 바이트>)`. 이미 있는 OUT에는 쓰지 않는다. 결과: `OUT/build/result.json`의 status.
+- `build_whole(model, {"a":(x,), "b":(y,)}, OUT, process_memory_limit=<setup의 memGiB × 2**30>, split_plan=<단계 1의 split_plan.json>)`.
+  메모리 상한은 `fha.py setup`의 `memGiB` 값을 쓴다(스킬 기본 80, 사용자 설정이 우선). 스크립트에 임의 상한을 넣지 않는다.
+  `split_plan`은 FuryFast 패널에서 확정한 계획만 쓴다. 계획이 없으면 단계 1을 건너뛴 것이므로 사용자에게 알린다.
+  이미 있는 OUT에는 쓰지 않는다. 결과: `OUT/build/result.json`의 status.
 - 빌드 스크립트는 `def main()` + `if __name__ == '__main__':` 로 감싼다(FuryNo5의 spawn 프로세스 풀이 스크립트를 다시 실행한다).

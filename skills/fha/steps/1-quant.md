@@ -5,6 +5,12 @@
 사용자에게 묻는다(AskUserQuestion, 첫 번째 선택지가 추천):
 **FuryFast에서 고르기 (추천)**(양자화 표·메모리 예측을 보고 고른다) / **바로 시작 (건너뛰기)**(양자화·구조 변경 없음, 그대로 FuryNo5로).
 
+- **큰 레이어 쪼개기**도 같은 화면에서 정한다. 양자화만 고르고 끝내지 않는다. FuryFast 패널의 쪼개기 항목이 비어 있으면 아래를 먼저 한다.
+  a. 블록 호출 기록: `furyfast_core.split.record_layers(model, *inputs)`(meta 텐서로 충분) → 결과 `calls`.
+  b. 올리기: `POST <url>/api/split`, 본문 `{"calls": calls, "budget_mib": <예산>, "name": "<모델>"}`. 예산은 한 조각이 쓸 크기 상한이며 제안 기본값은 1024 MiB.
+  c. 패널에서 레이어별 +/- 로 청크 수를 정한다(`POST <url>/api/split/rule`, 본문 `{"op", "shapes": [좌, 우], "chunks": n}`). 사용자가 확정할 때까지 멈춘다.
+  d. 확정 계획은 `GET <url>/api/split/plan`(`furyfast.split-plan.v1`)으로 받아 작업 폴더의 `split_plan.json`에 저장한다. 단계 2의 `build_whole(..., split_plan=...)`에 그대로 넘긴다.
+  e. 쪼개기 계획은 손으로 만들지 않는다. FuryFast 패널을 거친 계획만 쓴다.
 - 바로 시작(사용자가 직접 고른 경우만) → `choice.json` 에 `{"quant":"none","skipped_by_user":true}` 을 작업 폴더에 남기고 단계 2.
 - FuryFast에서 고르기:
   1. 서버에 FuryFast가 없으면 묻지 말고 바로 설치: `pip install "furyfast-core[mcp] @ git+https://github.com/smallstep-zzz/furyfast.git"` (SDK·torch는 건드리지 않는다). 설치가 실패하면 오류를 알리고 멈춘다.
