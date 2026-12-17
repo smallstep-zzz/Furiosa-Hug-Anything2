@@ -21,6 +21,7 @@ description: 허깅페이스·GitHub·ONNX 모델을 Furiosa RNGD NPU용 .fxbx�
 | 6 게시 | [6-publish](steps/6-publish.md) | 내 FuryAwesome 만들기·등록, 웹(GitHub Pages) | 웹 카드 확인 |
 | 7 정리 | [7-wrapup](steps/7-wrapup.md) | FuryLab 보관 질문, FuryNo5 문제 정리, 서버 청소 | `fha.py end` |
 
+입력 방식은 채팅 또는 미리보기 패널(OpenUI 화면) 중 고른다. 패널 서버는 `scripts/panel.py serve` 이고 환경·양자화 단계 파일에 절차가 있다.
 공유 NPU 서버면 [friends](steps/friends.md)를 한 번 읽는다(무거운 작업은 줄서기, NPU 측정은 지정 장치 독점).
 단계가 바뀔 때마다 `python3 $FHA stage "짧은 한 줄" --step <단계이름>` (단계 이름: 모델 선정·양자화·컴파일·검증·패키징·업로드·게시·정리).
 다른 SKILL(예: 전문 최적화)이 필요해 보여도 이 흐름을 먼저 끝낸다.

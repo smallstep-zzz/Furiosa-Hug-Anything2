@@ -20,6 +20,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 HOME = Path(os.environ.get('FHA2_HOME') or Path.home() / '.fha2')
+# 작업은 채팅(Claude Code 세션)마다 따로 본다. 같은 PC의 다른 채팅 작업은 여기서 보이지 않는다
+SESSION = os.environ.get('CLAUDE_CODE_SESSION_ID', '')
 STATE = HOME / 'state.json'
 BAND = Path(os.environ.get('FHA_BAND_FILE') or Path.home() / '.fha' / 'band.json')  # 기존 상태줄(fha_band.py)과 호환
 STEPS = ['모델 선정', '양자화', '컴파일', '검증', '패키징', '업로드', '게시', '정리']
@@ -93,7 +95,7 @@ def mirror(s):
     c, j = s['config'], s.get('job')
     body = {'schema': 'fha-band.v1', 'client': 'fha2', 'steps': STEPS,
             'server': {'host': c['host'], 'memGiB': c['memGiB'], 'npuDevice': c['npu']},
-            'job': j and {'name': j['name'], 'source': j['source'], 'phase': 'porting', 'stage': j.get('stage', ''),
+            'job': j and (not j.get('session') or j.get('session') == SESSION) and {'name': j['name'], 'source': j['source'], 'phase': 'porting', 'stage': j.get('stage', ''),
                           'url': '', 'tokens': 0, 'output': 0, 'step': j.get('step', 0)},
             'updated_at': datetime.now(timezone.utc).isoformat(timespec='seconds')}
     try:
@@ -110,9 +112,12 @@ def need_cfg(s):
     return c
 
 
-def need_job(s):
+def need_job(s, claiming=False):
     if not s.get('job'):
         raise Fail('진행 중인 작업이 없습니다: `fha.py model <주소>` (단계 1)')
+    owner = s['job'].get('session', '')
+    if not claiming and SESSION and owner and owner != SESSION:
+        raise Fail(f'{s["job"]["name"]} 작업은 다른 채팅에서 진행 중입니다. 건드리지 않습니다(이어 하려면 사용자가 요청한 뒤 `fha.py claim`)')
     return s['job']
 
 
@@ -309,14 +314,27 @@ def hf_card(repo):
             'files': len(d.get('siblings', [])), 'params': (d.get('safetensors') or {}).get('total', '')}
 
 
+def cmd_claim(a):
+    """이 채팅으로 진행 중인 작업을 가져온다. 사용자가 그 작업을 이어 달라고 요청했을 때만 쓴다."""
+    s = load()
+    j = need_job(s, claiming=True)
+    if not SESSION:
+        raise Fail('채팅 세션 ID를 알 수 없습니다(CLAUDE_CODE_SESSION_ID)')
+    j['session'] = SESSION
+    save(s)
+    print(f'{j["name"]} 작업을 이 채팅으로 가져왔습니다.')
+
+
 def cmd_model(a):
     s = load()
     c = need_cfg(s)
-    if s.get('job') and not a.force:
+    if s.get('job') and not a.force and s['job'].get('session', '') != SESSION:
+        raise Fail(f'{s["job"]["name"]} 작업이 다른 채팅에서 진행 중입니다. 이 채팅에서 하려면 그 채팅에서 `fha.py end` 하거나, 여기로 가져오려면 `fha.py claim` (사용자가 요청한 경우에만)')
+    if s.get('job') and not a.force and s['job'].get('session', '') == SESSION:
         raise Fail(f'{s["job"]["name"]} 작업이 진행 중입니다(한 번에 하나). 끝내려면 `fha.py end`, 바꾸려면 --force')
     p = parse_source(a.source)
     card = hf_card(p['repo']) if p['kind'] == 'hf' else {}
-    job = {**p, 'notes': (a.notes or '')[:2000], 'step': 0, 'stage': '모델 선정', 'approvals': [],
+    job = {**p, 'session': SESSION, 'notes': (a.notes or '')[:2000], 'step': 0, 'stage': '모델 선정', 'approvals': [],
            'started': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'card': card}
     s['job'] = job
     cache, work = dirs(c, job)
@@ -415,6 +433,9 @@ def cmd_download(a):
 def cmd_status(a):
     s = load()
     c, j = s['config'], s.get('job')
+    if j and SESSION and j.get('session', '') != SESSION:
+        print('이 채팅에 진행 중인 작업 없음 (다른 채팅의 작업은 여기서 보이지 않습니다)')
+        return
     if not j:
         print('진행 중인 작업 없음')
         return
@@ -851,6 +872,7 @@ def main(argv=None):
     sp = add('approve', cmd_approve, '사용자의 "예"를 기록')
     sp.add_argument('kind', choices=APPROVALS)
     add('end', cmd_end, '작업 종료 기록')
+    add('claim', cmd_claim, '진행 중인 작업을 이 채팅으로 가져오기(사용자 요청 때만)')
     sp = add('hf-upload', cmd_hf_upload, 'HF에 .fxbx 업로드(hf 승인 필요)')
     sp.add_argument('--file', required=True); sp.add_argument('--version', required=True)
     sp.add_argument('--repo'); sp.add_argument('--public', action='store_true'); sp.add_argument('--via-pc', action='store_true')

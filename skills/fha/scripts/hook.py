@@ -32,13 +32,21 @@ def load():
         return {}
 
 
+def mine(state, sid):
+    """이 채팅(세션)의 작업만. 주인이 없는 옛 작업과 다른 채팅의 작업은 안내·규칙에서 빠진다(`fha.py claim` 후 보임)."""
+    j = state.get('job')
+    if not j or not sid or j.get('session') != sid:
+        return None
+    return j
+
+
 def first_word(cmd):
     return (cmd.strip().split() or [''])[0].rsplit('/', 1)[-1]
 
 
-def decide(cmd, state):
+def decide(cmd, state, sid=''):
     """(deny 이유 | None). 순수 함수."""
-    job = state.get('job')
+    job = mine(state, sid)
     if SECRET.search(cmd):
         return '토큰·비밀값을 명령에 넣지 마세요. 사용자가 터미널에서 직접 `hf auth login` / `gh auth login` 하게 안내하세요.'
     if RAW_UPLOAD.search(cmd) and first_word(cmd) not in READONLY:
@@ -65,13 +73,14 @@ def main():
     except ValueError:
         data = {}
     state = load()
+    sid = os.environ.get('CLAUDE_CODE_SESSION_ID') or data.get('session_id') or ''
     if mode == 'session':
-        j = state.get('job')
+        j = mine(state, sid)
         if j:
             print(f'[FHA2] 진행 중: {j["name"]} · {STEPS[j.get("step", 0)]} · {j.get("stage", "")}. '
                   f'이어서 하려면 fha 스킬의 steps/{j.get("step", 0)}-*.md 만 읽으세요.')
     elif mode == 'bash':
-        reason = decide((data.get('tool_input') or {}).get('command', ''), state)
+        reason = decide((data.get('tool_input') or {}).get('command', ''), state, sid)
         if reason:
             print(json.dumps({'hookSpecificOutput': {'hookEventName': 'PreToolUse', 'permissionDecision': 'deny',
                                                       'permissionDecisionReason': reason}}, ensure_ascii=False))

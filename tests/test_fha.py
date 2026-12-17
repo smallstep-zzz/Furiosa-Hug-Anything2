@@ -141,29 +141,29 @@ class Pure(unittest.TestCase):
 
 
 class Hooks(unittest.TestCase):
-    job = {'job': {'name': 'M', 'approvals': []}, 'config': {'friends': True}}
+    job = {'job': {'name': 'M', 'approvals': [], 'session': 'S1'}, 'config': {'friends': True}}
 
     def test_idle_does_nothing(self):
-        self.assertIsNone(hook.decide('git push origin main', {}))
-        self.assertIsNotNone(hook.decide('hf auth login --token hf_' + 'a' * 30, {}))  # 비밀값은 항상 차단
+        self.assertIsNone(hook.decide('git push origin main', {}, 'S1'))
+        self.assertIsNotNone(hook.decide('hf auth login --token hf_' + 'a' * 30, {}, 'S1'))  # 비밀값은 항상 차단
 
     def test_publish_needs_approval(self):
-        self.assertIn('HF', hook.decide('hf upload ns/x notes.txt', self.job))
-        ok = {**self.job, 'job': {'name': 'M', 'approvals': ['hf']}}
-        self.assertIsNotNone(hook.decide('hf upload ns/x file.fxbx', ok))
-        self.assertIsNotNone(hook.decide('hf upload ns/x file.fxbx', {}))
-        self.assertIsNone(hook.decide('hf upload ns/x notes.txt', ok))
-        self.assertIsNone(hook.decide('python3 fha.py hf-upload --file f', self.job))
-        self.assertIsNotNone(hook.decide('git push origin main', self.job))
-        self.assertIsNone(hook.decide('git push origin main', {**self.job, 'job': {'name': 'M', 'approvals': ['lab']}}))
+        self.assertIn('HF', hook.decide('hf upload ns/x notes.txt', self.job, 'S1'))
+        ok = {**self.job, 'job': {'name': 'M', 'approvals': ['hf'], 'session': 'S1'}}
+        self.assertIsNotNone(hook.decide('hf upload ns/x file.fxbx', ok, 'S1'))
+        self.assertIsNotNone(hook.decide('hf upload ns/x file.fxbx', {}, 'S1'))
+        self.assertIsNone(hook.decide('hf upload ns/x notes.txt', ok, 'S1'))
+        self.assertIsNone(hook.decide('python3 fha.py hf-upload --file f', self.job, 'S1'))
+        self.assertIsNotNone(hook.decide('git push origin main', self.job, 'S1'))
+        self.assertIsNone(hook.decide('git push origin main', {**self.job, 'job': {'name': 'M', 'approvals': ['lab']}}, 'S1'))
 
     def test_heavy_and_exclusive(self):
-        self.assertIsNotNone(hook.decide('ssh h "python -c \'import x; x.build_whole()\'"', self.job))
-        self.assertIsNone(hook.decide('ssh h "fury run -- python build_whole.py"', self.job))
-        self.assertIsNone(hook.decide('grep build_whole notes.md', self.job))
-        self.assertIsNone(hook.decide('python3 fha.py run -- python build_whole.py', self.job))
-        self.assertIsNotNone(hook.decide('fury run -x --why bench -- python a.py', self.job))
-        self.assertIsNone(hook.decide('fury run -x --why bench -- python a.py', {**self.job, 'job': {'name': 'M', 'approvals': ['exclusive']}}))
+        self.assertIsNotNone(hook.decide('ssh h "python -c \'import x; x.build_whole()\'"', self.job, 'S1'))
+        self.assertIsNone(hook.decide('ssh h "fury run -- python build_whole.py"', self.job, 'S1'))
+        self.assertIsNone(hook.decide('grep build_whole notes.md', self.job, 'S1'))
+        self.assertIsNone(hook.decide('python3 fha.py run -- python build_whole.py', self.job, 'S1'))
+        self.assertIsNotNone(hook.decide('fury run -x --why bench -- python a.py', self.job, 'S1'))
+        self.assertIsNone(hook.decide('fury run -x --why bench -- python a.py', {**self.job, 'job': {'name': 'M', 'approvals': ['exclusive']}}, 'S1'))
 
     def test_cli_json(self):
         p = subprocess.run([sys.executable, str(SCRIPTS / 'hook.py'), 'bash'], input=json.dumps({'tool_input': {'command': 'hf upload a b'}}),
@@ -171,12 +171,19 @@ class Hooks(unittest.TestCase):
         self.assertEqual(p.stdout, '')  # 상태 없으면 통과
         Path(TMP, 'hook').mkdir(exist_ok=True)
         Path(TMP, 'hook', 'state.json').write_text(json.dumps(self.job))
+        mine = {**os.environ, 'FHA2_HOME': TMP + '/hook', 'CLAUDE_CODE_SESSION_ID': 'S1'}
+        other = {**os.environ, 'FHA2_HOME': TMP + '/hook', 'CLAUDE_CODE_SESSION_ID': 'S2'}
         p = subprocess.run([sys.executable, str(SCRIPTS / 'hook.py'), 'bash'], input=json.dumps({'tool_input': {'command': 'hf upload a b'}}),
-                           capture_output=True, text=True, env={**os.environ, 'FHA2_HOME': TMP + '/hook'})
+                           capture_output=True, text=True, env=mine)
         self.assertEqual(json.loads(p.stdout)['hookSpecificOutput']['permissionDecision'], 'deny')
-        p = subprocess.run([sys.executable, str(SCRIPTS / 'hook.py'), 'session'], input='{}', capture_output=True, text=True,
-                           env={**os.environ, 'FHA2_HOME': TMP + '/hook'})
+        # 다른 채팅(S2)에는 이 작업의 규칙도 안내도 보이지 않는다
+        p = subprocess.run([sys.executable, str(SCRIPTS / 'hook.py'), 'bash'], input=json.dumps({'tool_input': {'command': 'hf upload a b'}}),
+                           capture_output=True, text=True, env=other)
+        self.assertEqual(p.stdout, '')
+        p = subprocess.run([sys.executable, str(SCRIPTS / 'hook.py'), 'session'], input='{}', capture_output=True, text=True, env=mine)
         self.assertIn('FHA2', p.stdout)
+        p = subprocess.run([sys.executable, str(SCRIPTS / 'hook.py'), 'session'], input='{}', capture_output=True, text=True, env=other)
+        self.assertEqual(p.stdout, '')
 
 
 class Flow(unittest.TestCase):

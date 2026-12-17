@@ -1,5 +1,5 @@
 {
   "name": "fha2",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Furiosa-Hug-Anything2: 허깅페이스·ONNX 모델을 Furiosa RNGD NPU(.fxbx)로 포팅하고 내 FuryAwesome/웹에 게시하는 스킬과 안전 훅"
 }

@@ -12,7 +12,16 @@
   d. 확정 계획은 `GET <url>/api/split/plan`(`furyfast.split-plan.v1`)으로 받아 작업 폴더의 `split_plan.json`에 저장한다. 단계 2의 `build_whole(..., split_plan=...)`에 그대로 넘긴다.
   e. 쪼개기 계획은 손으로 만들지 않는다. FuryFast 패널을 거친 계획만 쓴다.
 - 바로 시작(사용자가 직접 고른 경우만) → `choice.json` 에 `{"quant":"none","skipped_by_user":true}` 을 작업 폴더에 남기고 단계 2.
-- FuryFast에서 고르기:
+- FuryFast에서 고르기: 입력 방식을 먼저 묻는다(AskUserQuestion): **채팅** / **미리보기 패널**(OpenUI 화면).
+- FuryFast · 패널:
+  - FuryFast 서버 띄우기와 터널은 아래 채팅 절차 1·2번과 같다. 그 주소를 `--furyfast` 로 넘겨 패널 서버를 분리 실행한다:
+    `python3 ${CLAUDE_SKILL_DIR}/scripts/panel.py serve --port 18950 --furyfast <주소>` (Bash `run_in_background`).
+  - 패널은 양자화 표가 있어야 열린다. 채팅 절차 3번(표 적재·메모리 상한)을 먼저 한다.
+  - 데스크톱 앱이면 `mcp__Claude_Browser__preview_start` 에 `{"url": "http://127.0.0.1:18950/?kind=quant"}`.
+  - 사용자가 "선택 저장"을 누르고 "저장했어"라고 하면 서버 작업 폴더의 `choice.json` 을 읽어 단계 2에 반영한다
+    (읽기: 같은 ssh/로컬 방식으로 `cat <작업 폴더>/<이름>/choice.json`). 파일이 없으면 저장이 안 된 것이므로 알리고 멈춘다.
+    저장 내용: `{"quant": "furyfast", "settings": {...}, "exec": {...}, "at": "..."}`.
+- FuryFast · 채팅:
   1. 서버에 FuryFast가 없으면 묻지 말고 바로 설치: `pip install "furyfast-core[mcp] @ git+https://github.com/smallstep-zzz/furyfast.git"` (SDK·torch는 건드리지 않는다). 설치가 실패하면 오류를 알리고 멈춘다.
   2. `python3 $FHA run --plain --detach furyfast -- "furyfast serve --port 0"` (계속 떠 있는 서버이므로 분리 실행)으로 띄우고
      run.log 첫 줄의 `{"url": ...}` 를 읽는다. **화면은 사용자에게 명령을 시키지 말고 직접 띄운다:**

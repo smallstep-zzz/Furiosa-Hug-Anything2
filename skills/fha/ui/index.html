@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FHA 패널</title>
+<link rel="stylesheet" href="vendor/openui-styles.css">
+<script src="vendor/openui-bundle.min.js"></script>
+</head>
+<body>
+<main style="max-width:640px;margin:24px auto;padding:0 16px">
+  <div id="root"></div>
+  <p id="status" role="status" style="margin-top:16px;white-space:pre-wrap"></p>
+</main>
+<script>
+const { React, createRoot, Renderer, openuiChatLibrary } = window.__OpenUI;
+const kind = new URLSearchParams(location.search).get('kind') || 'setup';
+const status = (text) => { document.getElementById('status').textContent = text; };
+
+// 화면을 만드는 쪽(서버)이 OpenUI Lang을 준다. 저장은 버튼이 보낸 formState를 서버가 받아 처리한다.
+async function submit(ev) {
+  status('저장 중...');
+  const res = await fetch('/api/submit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind, formName: ev.formName, formState: ev.formState || {} }),
+  });
+  const body = await res.json();
+  status(res.ok ? `저장했습니다: ${JSON.stringify(body.saved)}\n채팅에 "저장했어"라고 알려 주세요.` : `저장 실패: ${body.error}`);
+}
+
+async function load() {
+  let program;
+  try {
+    ({ program } = await (await fetch(`/api/program?kind=${kind}`)).json());
+  } catch (e) {
+    status('패널 서버에 연결하지 못했습니다. 채팅에서 "패널 서버 켜 줘"라고 해 주세요. (주소: ' + location.href + ')');
+    return;
+  }
+  createRoot(document.getElementById('root')).render(
+    React.createElement(Renderer, {
+      response: program,
+      library: openuiChatLibrary,
+      onAction: (ev) => { if (ev.type === 'continue_conversation') submit(ev); },
+      onError: (e) => { if (!Array.isArray(e) || e.length) status(`화면 오류: ${JSON.stringify(e)}`); },
+    })
+  );
+}
+load();
+</script>
+</body>
+</html>
