@@ -32,7 +32,7 @@ python3 $FHA run --npu --why "<사유>" -- "cd <작업폴더> && PYTHONPATH=<Fur
 
 ## 최종 산출물은 통 컴파일이어야 한다 (게이트 0)
 컴파일러는 통으로 된 그래프를 봐야 최적화한다. 개별 커널(TCL) 컴파일은 실패 원인 확인·수정 후 빠른 점검용이고, 그 결과를 패키징해 게시하면 실행 그래프만 이어 붙인 꼴이라 느리다.
-확인: 번들 `units` 수와 `capture/edfs/` 파일 수가 1~소수, `.fxbx`라면 `edfs/` 항목 수(`fxbx validate`의 `kernel_entries`)가 소수. `hf-upload`·`entry`·`awesome add/create/push`가 코드로 거부한다(우회 옵션 없음): 개별 커널 실행 계획(2단계 이상) 또는 EDF 0개·16개 초과.
+확인: 번들 `units` 수와 `capture/edfs/` 파일 수가 1~소수, `.fxbx`라면 `edfs/` 항목 수(`fxbx validate`의 `kernel_entries`)가 소수. `hf-upload`·`entry`·`awesome add/create/push`가 코드로 거부한다(우회 옵션 없음): 개별 커널 실행 계획(2단계 이상) 또는 EDF 0개. EDF 개수 상한은 없다(큰 레이어 쪼개기로 늘 수 있음).
 `build_verified_model` 의 `.fxbx`는 개별 커널이므로 게시용이 아니다.
 
 ## 2순위(통 컴파일 `.fxbx` 경로가 생기기 전의 임시, 확인용): `build_verified_model`

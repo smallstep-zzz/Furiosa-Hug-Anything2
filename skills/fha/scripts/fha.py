@@ -494,7 +494,6 @@ print(json.dumps({"repo": repo, "commit": info.oid, "sha256": h.hexdigest(), "de
 '''
 
 
-MAX_EDFS = 16  # 통 컴파일 번들은 Runnable 이 1~소수(YOLO26 통 구간 10개)
 MAX_WEIGHT_BYTES = 8 << 20  # 설정에서 계산되는 작은 버퍼(rotary 등)만 허용. 가중치는 담지 않는다
 INSPECT_PY = """import json,re,sys,zipfile
 z=zipfile.ZipFile(sys.argv[1]); n=z.namelist(); steps=0; sources=[]
@@ -519,8 +518,8 @@ def fragmented_reason(info):
     """게시하면 안 되는 이유(개별 커널 컴파일 산출물이거나 확인 불가). 통 컴파일이면 None. 우회 옵션은 두지 않는다."""
     if info['steps'] > 1:
         return f'개별 커널을 {info["steps"]}단계 실행 계획으로 이어 붙인 패키지(export_model/build_verified_model)'
-    if not 1 <= info['edfs'] <= MAX_EDFS:
-        return f'EDF/Runnable {info["edfs"]}개(통 컴파일은 1~{MAX_EDFS}개)'
+    if info['edfs'] < 1:
+        return 'EDF/Runnable이 없습니다'
     return None
 
 

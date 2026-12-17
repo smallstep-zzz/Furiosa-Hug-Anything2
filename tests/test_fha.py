@@ -51,7 +51,8 @@ class Pure(unittest.TestCase):
     def test_only_whole_compiled_is_publishable(self):
         self.assertIsNone(fha.fragmented_reason({'edfs': 1, 'steps': 0}))
         self.assertIsNone(fha.fragmented_reason({'edfs': 10, 'steps': 0}))
-        for bad in ({'edfs': 119, 'steps': 130}, {'edfs': 5, 'steps': 5}, {'edfs': 40, 'steps': 0}, {'edfs': 0, 'steps': 0}):
+        self.assertIsNone(fha.fragmented_reason({'edfs': 40, 'steps': 0}))
+        for bad in ({'edfs': 119, 'steps': 130}, {'edfs': 5, 'steps': 5}, {'edfs': 0, 'steps': 0}):
             self.assertIsNotNone(fha.fragmented_reason(bad), bad)
         with self.assertRaises(fha.Fail):
             fha.require_checked({}, 'a' * 64)
